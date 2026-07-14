@@ -1,0 +1,146 @@
+* {
+  box-sizing: border-box;
+}
+
+.frame4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f9f9f9;
+  width: 1265px;
+  height: 658px;
+  overflow: hidden;
+
+  .resizeBox {
+    width: 465px;
+    height: 658px;
+    overflow: hidden;
+  }
+
+  .contend2 {
+    position: relative;
+    width: 800px;
+    height: 658px;
+    overflow: hidden;
+
+    .contend {
+      display: flex;
+      position: absolute;
+      top: 0;
+      left: 0;
+      flex-direction: column;
+      align-items: center;
+      background: #165dff;
+      padding-bottom: 270px;
+      width: 800px;
+      height: 658px;
+
+      .pageHeader {
+        display: flex;
+        align-items: center;
+        align-self: stretch;
+        background: #ffffff;
+        padding: 16px 24px;
+        overflow: hidden;
+
+        .headWrapper {
+          display: flex;
+          flex-grow: 1;
+          align-items: center;
+          justify-content: space-between;
+          background: #f9f9f9;
+          width: 752px;
+          min-width: 752px;
+          height: 32px;
+          overflow: hidden;
+
+          .textTitle {
+            width: 220px;
+            height: 28px;
+            overflow: hidden;
+          }
+
+          .frame {
+            width: 318px;
+            height: 32px;
+            overflow: hidden;
+          }
+        }
+      }
+
+      .resizeBox2 {
+        position: relative;
+        margin-top: 1px;
+        background: #ffffff;
+        width: 800px;
+        height: 324px;
+        overflow: hidden;
+
+        .resizeTriggers2 {
+          position: absolute;
+          right: 0;
+          bottom: 0;
+          left: 0;
+          width: 800px;
+          height: 6px;
+          overflow: hidden;
+
+          .resizeTriggers {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            background: #e5e6eb;
+            width: 800px;
+            height: 6px;
+          }
+
+          .generalDragDot {
+            position: absolute;
+            top: -3px;
+            left: 394px;
+            width: 12px;
+            height: 12px;
+            overflow: hidden;
+          }
+        }
+
+        .frame2 {
+          display: flex;
+          position: absolute;
+          top: 0;
+          left: 0;
+          align-items: flex-start;
+          background: #f9f9f9;
+          padding-bottom: 10px;
+          padding-left: 15px;
+          width: 800px;
+          height: 320px;
+          overflow: hidden;
+
+          .card {
+            width: 502px;
+            height: 310px;
+            overflow: hidden;
+          }
+
+          .card2 {
+            margin-left: 15px;
+            width: 502px;
+            height: 310px;
+            overflow: hidden;
+          }
+        }
+      }
+    }
+
+    .frame3 {
+      position: absolute;
+      bottom: -745px;
+      left: 0;
+      width: 800px;
+      height: 1015px;
+      overflow: hidden;
+    }
+  }
+}

@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClimateScope4SE — 线框草稿 v3</title>
+<style>
+  :root {
+    --resize-handle: #94BFFF; --panel-bg: #F9F9F9; --card-bg: #FFFFFF;
+    --border: #E5E6EB; --text: #4E5969; --text-secondary: #86909C;
+    --primary: #165DFF; --danger: #F53F3F; --tag-bg: #E8F3FF;
+    --warning: #FF7D00; --overlay-bg: rgba(29,33,41,0.6);
+    /* 数据集专用色 */
+    --ds1: #165DFF; --ds1-bg: #E8F3FF;
+    --ds2: #00B42A; --ds2-bg: #E8FFE8;
+    --ds3: #FF7D00; --ds3-bg: #FFF7E8;
+    --ds4: #722ED1; --ds4-bg: #F5E8FF;
+    --ds5: #0FC6C2; --ds5-bg: #E8FFFE;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: #E5E6EB; color: var(--text);
+    font-size: 12px; line-height: 1.5; overflow: hidden; height: 100vh;
+  }
+  /* 图例栏 */
+  .legend-bar {
+    background: #1D2129; color: #C9CDD4;
+    display: flex; gap: 20px; padding: 8px 24px;
+    align-items: center; flex-wrap: wrap; font-size: 11px; flex-shrink: 0;
+  }
+  .legend-bar strong { color: #FFF; font-size: 13px; }
+  .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .app-shell { display: flex; height: calc(100vh - 36px); gap: 0; }
+
+  /* ═══ LEFT PANEL — Arco Card ═══ */
+  .left-panel { width: 420px; min-width: 280px; display: flex; flex-direction: column; background: var(--panel-bg); position: relative; }
+  .resize-handle-h { position: absolute; right: -3px; top: 0; bottom: 0; width: 6px; background: var(--resize-handle); cursor: col-resize; border-radius: 3px; z-index: 10; }
+  .resize-handle-h::after { content: '⋮'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: var(--primary); font-size: 14px; font-weight: bold; }
+  .arco-card { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--card-bg); }
+  .arco-card-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .arco-card-title { font-size: 14px; font-weight: 600; color: #1D2129; }
+  .arco-card-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .arco-card-actions { display: flex; align-items: center; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--border); flex-shrink: 0; }
+  .btn-mock { display: inline-flex; align-items: center; gap: 5px; padding: 5px 14px; border-radius: 4px; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: default; }
+  .btn-mock.primary { background: var(--primary); color: #FFF; }
+  .btn-mock.default { background: var(--card-bg); color: var(--text); border: 1px solid var(--border); }
+  .btn-mock.danger-text { background: transparent; color: var(--danger); padding: 5px 0; }
+  .btn-mock.expand-btn { background: transparent; color: var(--text-secondary); border: none; font-size: 16px; padding: 2px 6px; cursor: pointer; }
+  .btn-mock.expand-btn:hover { color: var(--primary); }
+
+  /* ═══ TAGS — per dataset ═══ */
+  .ds-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .ds-tag::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .ds-tag.ds1 { background: var(--ds1-bg); color: var(--ds1); border: 1px solid rgba(22,93,255,.25); }
+  .ds-tag.ds1::before { background: var(--ds1); }
+  .ds-tag.ds2 { background: var(--ds2-bg); color: var(--ds2); border: 1px solid rgba(0,180,42,.25); }
+  .ds-tag.ds2::before { background: var(--ds2); }
+  .ds-tag.ds3 { background: var(--ds3-bg); color: var(--ds3); border: 1px solid rgba(255,125,0,.25); }
+  .ds-tag.ds3::before { background: var(--ds3); }
+  .ds-tag.ds4 { background: var(--ds4-bg); color: var(--ds4); border: 1px solid rgba(114,46,209,.25); }
+  .ds-tag.ds4::before { background: var(--ds4); }
+  .ds-tag.ds5 { background: var(--ds5-bg); color: var(--ds5); border: 1px solid rgba(15,198,194,.25); }
+  .ds-tag.ds5::before { background: var(--ds5); }
+  .ds-tag.pending { background: #F2F3F5; color: var(--text-secondary); border: 1px dashed var(--border); }
+  .ds-tag.pending::before { background: #C9CDD4; }
+  .ds-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ═══ Tabs card-gutter ═══ */
+  .tabs-card-gutter { display: flex; border-bottom: 1px solid var(--border); padding: 0 12px; flex-shrink: 0; overflow-x: auto; }
+  .tabs-card-gutter::-webkit-scrollbar { height: 0; }
+  .tabs-card-gutter .tab-item {
+    padding: 7px 12px; font-size: 12px; color: var(--text-secondary);
+    border: 1px solid transparent; border-bottom: none;
+    border-radius: 4px 4px 0 0; margin-bottom: -1px;
+    background: transparent; white-space: nowrap; cursor: default;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tabs-card-gutter .tab-item.active { color: var(--text); background: var(--card-bg); border-color: var(--border); font-weight: 500; }
+  .tabs-card-gutter .tab-item .tab-close { font-size: 10px; color: var(--text-secondary); opacity: 0.5; margin-left: 2px; }
+  .tabs-card-gutter .tab-item.active .tab-close { opacity: 0.8; }
+  .tabs-card-gutter .tab-add { padding: 7px 10px; font-size: 14px; color: var(--text-secondary); cursor: default; display: flex; align-items: center; }
+
+  /* ═══ Form ═══ */
+  .form-section { flex: 1; overflow-y: auto; padding: 10px 16px; }
+  .input-grid { display: grid; grid-template-columns: 26px 1fr 1fr; gap: 4px 8px; align-items: center; }
+  .input-grid .month { text-align: center; font-size: 12px; font-weight: 600; color: var(--text); }
+  .input-grid .col-header { font-size: 10px; color: var(--text-secondary); text-align: center; }
+  .input-cell { height: 26px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 4px; display: flex; align-items: center; padding: 0 6px; }
+  .input-cell .suffix { margin-left: auto; font-size: 9px; color: var(--text-secondary); }
+
+  /* ═══ RIGHT PANEL ═══ */
+  .right-panel { flex: 1; background: var(--panel-bg); display: flex; flex-direction: column; overflow: hidden; }
+  .controls-bar { background: var(--card-bg); padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
+  .chart-area { flex: 1; background: var(--card-bg); position: relative; display: flex; overflow: hidden; min-height: 180px; }
+  .resize-handle-v { position: absolute; bottom: 0; left: 0; right: 0; height: 6px; background: var(--resize-handle); cursor: row-resize; border-radius: 3px; z-index: 10; }
+  .resize-handle-v::after { content: '⋮'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%) rotate(90deg); color: var(--primary); font-size: 14px; font-weight: bold; }
+  .chart-scroll { display: flex; gap: 12px; padding: 12px; overflow-x: auto; overflow-y: hidden; flex: 1; }
+  .segmented-mock { display: inline-flex; background: #F2F3F5; border-radius: 4px; padding: 2px; gap: 2px; }
+  .segmented-mock span { padding: 4px 12px; border-radius: 3px; font-size: 11px; cursor: default; }
+  .segmented-mock .active { background: var(--card-bg); box-shadow: 0 1px 2px rgba(0,0,0,.06); font-weight: 600; color: var(--primary); }
+  .slider-mock { width: 100px; height: 4px; background: #E5E6EB; border-radius: 2px; position: relative; }
+  .slider-mock .track { position: absolute; left: 0; top: 0; height: 4px; width: 60%; background: var(--primary); border-radius: 2px; }
+  .slider-mock .thumb { position: absolute; top: -5px; left: 60%; width: 14px; height: 14px; background: var(--card-bg); border: 2px solid var(--primary); border-radius: 50%; transform: translateX(-50%); }
+
+  /* ═══ CHART CARD ═══ */
+  .chart-card { min-width: 350px; width: 350px; flex-shrink: 0; background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; }
+  .chart-card-header { padding: 7px 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 12px; }
+  .chart-card-body { flex: 1; padding: 10px; min-height: 150px; position: relative; }
+  .chart-card .expand-icon { font-size: 15px; color: var(--text-secondary); padding: 2px 4px; border-radius: 3px; cursor: pointer; }
+  .chart-card .expand-icon:hover { color: var(--primary); background: var(--primary-light); }
+  .chart-placeholder { position: absolute; inset: 16px 16px 28px 36px; }
+  .chart-bars { display: flex; align-items: flex-end; gap: 7px; height: 100%; }
+  .chart-bar.ds1 { background: linear-gradient(to top, rgba(22,93,255,0.35), rgba(22,93,255,0.08)); border: 1px solid rgba(22,93,255,0.25); }
+  .chart-bar.ds2 { background: linear-gradient(to top, rgba(0,180,42,0.35), rgba(0,180,42,0.08)); border: 1px solid rgba(0,180,42,0.25); }
+  .chart-bar.ds3 { background: linear-gradient(to top, rgba(255,125,0,0.35), rgba(255,125,0,0.08)); border: 1px solid rgba(255,125,0,0.25); }
+  .chart-bar { flex: 1; border-radius: 2px 2px 0 0; min-height: 4px; }
+  .chart-line { position: absolute; left: 36px; right: 16px; top: 50%; height: 1.5px; background: var(--primary); }
+  .chart-line.ds1 { background: var(--ds1); }
+  .chart-line.ds2 { background: var(--ds2); }
+  .chart-line.ds3 { background: var(--ds3); }
+  .chart-line::before, .chart-line::after { content: ''; position: absolute; top: -3px; width: 7px; height: 7px; border-radius: 50%; }
+  .chart-line.ds1::before, .chart-line.ds1::after { background: var(--ds1); }
+  .chart-line.ds2::before, .chart-line.ds2::after { background: var(--ds2); }
+  .chart-line.ds3::before, .chart-line.ds3::after { background: var(--ds3); }
+  .chart-line::after { right: 0; }
+  .chart-x-axis { position: absolute; bottom: 6px; left: 36px; right: 16px; display: flex; justify-content: space-between; font-size: 8px; color: #C9CDD4; }
+
+  /* ═══ SKELETON ═══ */
+  .skeleton-block { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+  .skel-bar { height: 12px; border-radius: 3px; background: linear-gradient(90deg, #F2F3F5 25%, #E5E6EB 50%, #F2F3F5 75%); background-size: 200% 100%; animation: skel-shimmer 1.5s infinite; }
+  .skel-bar.short { width: 55%; } .skel-bar.medium { width: 78%; }
+  .skel-chart { flex: 1; display: flex; align-items: flex-end; gap: 6px; padding: 0 10px 10px; }
+  .skel-chart .skel-col { flex: 1; border-radius: 2px 2px 0 0; background: linear-gradient(180deg, #F2F3F5 25%, #E5E6EB 50%, #F2F3F5 75%); background-size: 200% 100%; animation: skel-shimmer 1.5s infinite; }
+  @keyframes skel-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .skeleton-label { font-size: 10px; color: var(--text-secondary); text-align: center; margin-top: 4px; }
+
+  /* ═══ REPORT AREA — 文档式 ═══ */
+  .report-area { flex: 0 0 240px; background: var(--panel-bg); border-top: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; position: relative; }
+  .report-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; flex-shrink: 0; border-bottom: 1px solid var(--border); background: var(--card-bg); }
+  .report-doc { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 16px; max-width: 100%; }
+  .report-doc .doc-section { margin-bottom: 12px; }
+  .report-doc .doc-section:last-child { margin-bottom: 0; }
+  /* 横滚区域 */
+  .h-scroll { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+  .h-scroll::-webkit-scrollbar { height: 4px; }
+  .h-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .h-scroll-card { min-width: 260px; max-width: 360px; flex-shrink: 0; background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
+  /* stat inline */
+  .stat-inline { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat-item { min-width: 100px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; text-align: center; flex: 1; }
+  .stat-item .stat-val { font-size: 20px; font-weight: 700; }
+  .stat-item .stat-lbl { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+  .stat-item.ds1 .stat-val { color: var(--ds1); }
+  /* 图片占位 */
+  .img-placeholder { height: 140px; background: var(--panel-bg); border: 1px dashed var(--border); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-hint, #C9CDD4); }
+
+  /* ═══ FULLSCREEN OVERLAY ═══ */
+  .fs-overlay { position: fixed; inset: 0; z-index: 5000; background: rgba(0,0,0,.7); display: none; flex-direction: column; }
+  .fs-overlay.show { display: flex; }
+  .fs-overlay-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(29,33,41,.9); color: #FFF; flex-shrink: 0; }
+  .fs-overlay-toolbar .fs-close { font-size: 20px; cursor: pointer; padding: 4px 10px; color: #C9CDD4; }
+  .fs-overlay-toolbar .fs-close:hover { color: #FFF; }
+  .fs-overlay-body { flex: 1; overflow: auto; background: var(--panel-bg); padding: 24px; }
+
+  /* ═══ UTILS ═══ */
+  .arco-badge { display: inline-block; background: var(--primary); color: #FFF; font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 400; }
+  .arco-badge.purple { background: #722ED1; }
+  .arco-label { font-weight: 600; color: var(--primary); font-size: 11px; }
+  .placeholder-bar { height: 8px; background: var(--border); border-radius: 2px; margin: 3px 0; }
+  .placeholder-bar.short { width: 60%; } .placeholder-bar.medium { width: 80%; }
+  .wireframe-box { background: var(--card-bg); border: 1.5px dashed var(--border); border-radius: 6px; padding: 10px 12px; }
+  .tag-mock { display: inline-block; padding: 2px 10px; background: var(--ds1-bg); color: var(--primary); border-radius: 3px; font-size: 12px; font-weight: 500; border: 1px solid rgba(22,93,255,.2); }
+  .mobile-hint { background: #FFF7E8; border: 1px dashed var(--warning); border-radius: 6px; padding: 8px 12px; margin-top: 12px; font-size: 10px; color: var(--warning); }
+  .text-hint { font-size: 10px; color: var(--text-secondary); }
+
+  /* ═══ DROP OVERLAY ═══ */
+  .drop-overlay { position: fixed; inset: 0; z-index: 9999; background: var(--overlay-bg); display: none; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .drop-overlay.show { display: flex; }
+  .drop-overlay-inner { background: var(--card-bg); border: 3px dashed var(--primary); border-radius: 12px; padding: 48px 64px; text-align: center; pointer-events: none; }
+  .drop-overlay-inner .drop-icon { font-size: 48px; color: var(--primary); margin-bottom: 12px; }
+  .drop-overlay-inner .drop-title { font-size: 18px; font-weight: 600; color: #1D2129; margin-bottom: 6px; }
+  .drop-overlay-inner .drop-desc { font-size: 13px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+
+<!-- 图例 -->
+<div class="legend-bar">
+  <strong>ClimateScope4SE v3</strong>
+  <span><span class="legend-dot" style="background:#165DFF"></span> Arco组件</span>
+  <span><span class="legend-dot" style="background:#E5E6EB"></span> 区域</span>
+  <span><span class="legend-dot" style="background:#94BFFF"></span> ResizeBox</span>
+  <span><span class="ds-dot" style="background:var(--ds1)"></span>DS1</span>
+  <span><span class="ds-dot" style="background:var(--ds2)"></span>DS2</span>
+  <span><span class="ds-dot" style="background:var(--ds3)"></span>DS3</span>
+  <span style="margin-left:auto">全屏拖放导入 | 图表/报告全屏 | Skeleton | 文档式报告</span>
+</div>
+
+<!-- ═══ DROP OVERLAY ═══ -->
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-overlay-inner">
+    <div class="drop-icon">⬆</div>
+    <div class="drop-title">拖放文件到此处导入</div>
+    <div class="drop-desc">CSV · JSON — 自动解析气温与降水量数据</div>
+  </div>
+</div>
+
+<!-- ═══ APP SHELL ═══ -->
+<div class="app-shell">
+
+  <!-- ━━━ LEFT PANEL ━━━ -->
+  <div class="left-panel">
+    <div class="resize-handle-h" title="ResizeBox 水平拖拽"></div>
+    <div class="arco-card">
+      <div class="arco-card-header">
+        <span class="arco-card-title">Card — 气温和降水量逐月份数据集</span>
+        <span class="btn-mock default">📤 Button icon=IconUpload — 导入文件</span>
+      </div>
+      <div class="arco-card-body">
+        <!-- Tabs card-gutter: 每个Tab = 色点 + Tag(气候类型/待判断) + 名称 -->
+        <div class="tabs-card-gutter">
+          <div class="tab-item active">
+            <span class="ds-tag ds1">热带雨林</span>数据集 1<span class="tab-close">✕</span>
+          </div>
+          <div class="tab-item">
+            <span class="ds-tag ds2">温带大陆</span>数据集 2<span class="tab-close">✕</span>
+          </div>
+          <div class="tab-item">
+            <span class="ds-tag pending">待判断</span>数据集 3<span class="tab-close">✕</span>
+          </div>
+          <div class="tab-add">＋</div>
+        </div>
+        <div class="text-hint" style="padding:2px 16px;flex-shrink:0">
+          Tabs — type=card-gutter · editable=true · TabPane.title=Tag+名称
+        </div>
+        <!-- Form -->
+        <div class="form-section">
+          <div class="arco-label" style="font-size:10px;margin-bottom:6px">Form — InputNumber × 24 <span class="arco-badge">Form.Item</span></div>
+          <div class="input-grid">
+            <div></div><div class="col-header">气温°C</div><div class="col-header">降水mm</div>
+            <div class="month">1</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">2</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">3</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">4</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">5</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">6</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">7</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">8</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">9</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">10</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">11</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+            <div class="month">12</div><div class="input-cell"><span class="suffix">°C</span></div><div class="input-cell"><span class="suffix">mm</span></div>
+          </div>
+          <div class="text-hint" style="margin-top:6px">min=-90 max=60 step=0.1 | min=0 max=2000 step=1 → Message.warning</div>
+        </div>
+      </div>
+      <div class="arco-card-actions">
+        <span class="btn-mock danger-text">🗑 Button type=text status=danger icon=IconDelete — 清空数据</span>
+      </div>
+    </div>
+    <div class="mobile-hint"><strong>移动端：</strong>左侧 → Drawer (placement=bottom, height=80%)</div>
+  </div>
+
+  <!-- ━━━ RIGHT PANEL ━━━ -->
+  <div class="right-panel">
+    <!-- Controls -->
+    <div class="controls-bar">
+      <span class="arco-label">Typography.Title level=3</span>
+      <span style="font-weight:600;font-size:13px;color:#1D2129">ClimateScope 气候探境</span>
+      <span style="flex:1"></span>
+      <div style="border:1px dashed var(--warning);border-radius:4px;padding:4px 8px;display:flex;align-items:center;gap:6px">
+        <span style="font-size:9px;color:var(--warning);font-weight:600">仅对比</span>
+        <span style="font-size:10px;color:var(--primary);font-weight:600">Slider</span>
+        <div class="slider-mock"><div class="track"></div><div class="thumb"></div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px">
+        <span style="font-size:10px;color:var(--primary);font-weight:600">Radio.Group</span>
+        <div class="segmented-mock"><span class="active">对比</span><span>叠加</span></div>
+        <span class="arco-badge purple">button</span>
+      </div>
+      <span class="btn-mock primary">Button primary — 生成报告</span>
+      <span class="btn-mock default">⚙ Settings</span>
+    </div>
+
+    <!-- ═══ CHART AREA ═══ -->
+    <div class="chart-area" id="chartArea">
+      <div class="resize-handle-v" title="ResizeBox 底边拉伸"></div>
+      <div style="position:absolute;top:6px;left:12px;z-index:5">
+        <div style="border:1px solid var(--warning);border-radius:4px;padding:2px 8px;font-size:10px;color:var(--warning);font-weight:600;background:#FFF">对比模式</div>
+      </div>
+
+      <div class="chart-scroll" style="margin-top:28px">
+
+        <!-- Card 1: 数据完整 → 正常图表 + Tag -->
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span>Card</span>
+              <span class="ds-tag ds1">热带雨林</span>
+              <span class="arco-badge">bordered</span>
+            </div>
+            <span class="expand-icon" onclick="openFs('chartFs1')" title="全屏展开">⛶</span>
+          </div>
+          <div class="chart-card-body">
+            <div class="chart-placeholder">
+              <div class="chart-bars">
+                <div class="chart-bar ds1" style="height:30%"></div><div class="chart-bar ds1" style="height:55%"></div><div class="chart-bar ds1" style="height:80%"></div><div class="chart-bar ds1" style="height:45%"></div><div class="chart-bar ds1" style="height:65%"></div><div class="chart-bar ds1" style="height:100%"></div><div class="chart-bar ds1" style="height:90%"></div><div class="chart-bar ds1" style="height:40%"></div><div class="chart-bar ds1" style="height:25%"></div><div class="chart-bar ds1" style="height:70%"></div><div class="chart-bar ds1" style="height:85%"></div><div class="chart-bar ds1" style="height:35%"></div>
+              </div>
+              <div class="chart-line ds1" style="top:35%"></div>
+              <div class="chart-x-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+            </div>
+            <div style="position:absolute;bottom:3px;left:6px;font-size:8px;color:var(--text-secondary)">ECharts 双Y轴 · 柱=降水 · 线=气温</div>
+          </div>
+        </div>
+
+        <!-- Card 2: 数据完整 → 正常图表 + Tag -->
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span>Card</span>
+              <span class="ds-tag ds2">温带大陆</span>
+              <span class="arco-badge">bordered</span>
+            </div>
+            <span class="expand-icon" onclick="openFs('chartFs2')" title="全屏展开">⛶</span>
+          </div>
+          <div class="chart-card-body">
+            <div class="chart-placeholder">
+              <div class="chart-bars">
+                <div class="chart-bar ds2" style="height:15%"></div><div class="chart-bar ds2" style="height:25%"></div><div class="chart-bar ds2" style="height:50%"></div><div class="chart-bar ds2" style="height:70%"></div><div class="chart-bar ds2" style="height:85%"></div><div class="chart-bar ds2" style="height:95%"></div><div class="chart-bar ds2" style="height:100%"></div><div class="chart-bar ds2" style="height:80%"></div><div class="chart-bar ds2" style="height:55%"></div><div class="chart-bar ds2" style="height:30%"></div><div class="chart-bar ds2" style="height:10%"></div><div class="chart-bar ds2" style="height:5%"></div>
+              </div>
+              <div class="chart-line ds2" style="top:45%"></div>
+              <div class="chart-x-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: 数据不完整 → Skeleton -->
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span>Card</span>
+              <span class="ds-tag pending">待判断</span>
+              <span class="arco-badge" style="background:#86909C">数据不完整</span>
+            </div>
+            <span class="expand-icon" onclick="openFs('chartFs3')" title="全屏展开">⛶</span>
+          </div>
+          <div class="chart-card-body">
+            <div class="skeleton-block">
+              <div class="skel-bar medium"></div>
+              <div class="skel-bar short"></div>
+              <div class="skel-chart">
+                <div class="skel-col" style="height:30%"></div><div class="skel-col" style="height:55%"></div><div class="skel-col" style="height:80%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:40%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:20%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:10%"></div>
+              </div>
+              <div class="skeleton-label">Skeleton — 仅填写 1-3,7,10,12 月（6/12），数据不完整</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="min-width:110px;width:110px;display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--border);border-radius:6px;font-size:11px;color:#C9CDD4;flex-shrink:0">+ 添加</div>
+      </div>
+    </div>
+
+    <!-- ═══ REPORT AREA — 文档式 ═══ -->
+    <div class="report-area" id="reportArea">
+      <!-- Report Toolbar -->
+      <div class="report-toolbar">
+        <span class="arco-label">文档式报告区 — Typography · Statistic · Tag · Image · Table · List · Alert</span>
+        <span class="expand-icon" onclick="openFs('reportFs')" title="全屏展开报告" style="font-size:16px">⛶</span>
+      </div>
+      <!-- Document content -->
+      <div class="report-doc">
+
+        <!-- Statistic Row -->
+        <div class="doc-section">
+          <div class="stat-inline">
+            <div class="stat-item ds1"><span class="arco-badge" style="font-size:8px">Statistic</span><div class="stat-val">26.8<span style="font-size:12px;font-weight:400;color:var(--text-secondary)">°C</span></div><div class="stat-lbl">年均温</div></div>
+            <div class="stat-item"><span class="arco-badge" style="font-size:8px">Statistic</span><div class="stat-val">1,842<span style="font-size:12px;font-weight:400;color:var(--text-secondary)">mm</span></div><div class="stat-lbl">年降水量</div></div>
+            <div class="stat-item"><span class="arco-badge" style="font-size:8px">Statistic</span><div class="stat-val">32.5<span style="font-size:12px;font-weight:400;color:var(--text-secondary)">°C</span></div><div class="stat-lbl">最热月(7月)</div></div>
+            <div class="stat-item"><span class="arco-badge" style="font-size:8px">Statistic</span><div class="stat-val">18.2<span style="font-size:12px;font-weight:400;color:var(--text-secondary)">°C</span></div><div class="stat-lbl">最冷月(1月)</div></div>
+          </div>
+        </div>
+
+        <!-- 判断依据 -->
+        <div class="doc-section">
+          <div class="wireframe-box" style="margin-bottom:0">
+            <span class="arco-label">List size=small — 判断依据</span>
+            <div style="font-size:11px;color:var(--text);line-height:1.7;margin-top:4px">
+              • 最冷月均温 &gt; 18°C &nbsp; • 全年各月降水量均 &gt; 60mm &nbsp; • 气温年较差 &lt; 5°C &nbsp; • 符合热带雨林气候特征 (Af)
+            </div>
+          </div>
+        </div>
+
+        <!-- 横滚区：气候描述 + 植被实景（支持横向滚动） -->
+        <div class="doc-section">
+          <div class="arco-label" style="margin-bottom:4px">横滚容器 — 气候描述 + 植被实景 <span class="arco-badge">overflow-x:auto</span></div>
+          <div class="h-scroll">
+            <div class="h-scroll-card">
+              <span class="arco-badge">Typography.Paragraph</span>
+              <div style="font-size:11px;color:var(--text);line-height:1.6;margin-top:6px">
+                该地区全年高温多雨，无明显季节变化。月均温保持在 <strong>26°C 以上</strong>，年降水量超 <strong>1,800mm</strong>。
+              </div>
+            </div>
+            <div class="h-scroll-card">
+              <span class="arco-badge">Typography.Paragraph</span>
+              <div style="font-size:11px;color:var(--text);line-height:1.6;margin-top:6px">
+                降水峰值在6月(280mm)，最低在2月(120mm)，各月均>60mm无旱季。属于典型热带雨林气候(Koppen: Af)。
+              </div>
+            </div>
+            <div class="h-scroll-card">
+              <span class="arco-badge">Image preview 16:9</span>
+              <div class="img-placeholder" style="margin-top:6px">Image — 热带雨林实景</div>
+            </div>
+            <div class="h-scroll-card">
+              <span class="arco-badge">Image preview 16:9</span>
+              <div class="img-placeholder" style="margin-top:6px">Image — 植被分层示意</div>
+            </div>
+            <div class="h-scroll-card">
+              <span class="arco-badge">Image preview 16:9</span>
+              <div class="img-placeholder" style="margin-top:6px">Image — 自然带分布图</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 对比表格 + Alert -->
+        <div class="doc-section" style="display:flex;gap:10px;flex-wrap:wrap">
+          <div class="wireframe-box" style="flex:1 1 55%;min-width:260px;margin-bottom:0">
+            <span class="arco-label">Table — 多数据集对比 <span class="arco-badge">多数据集时</span></span>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:3px;font-size:10px;margin-top:6px">
+              <span style="font-weight:600">指标</span><span style="font-weight:600">数据集 1</span><span style="font-weight:600">数据集 2</span><span style="font-weight:600">数据集 3</span>
+              <span>年均温</span><span>26.8°C</span><span>15.2°C</span><span style="color:var(--text-hint)">—</span>
+              <span>年降水</span><span>1,842mm</span><span>680mm</span><span style="color:var(--text-hint)">—</span>
+              <span>气候类型</span><span><span class="ds-tag ds1" style="font-size:10px">热带雨林</span></span><span><span class="ds-tag ds2" style="font-size:10px">温带大陆</span></span><span><span class="ds-tag pending" style="font-size:10px">待判断</span></span>
+            </div>
+          </div>
+          <div style="flex:1 1 40%;min-width:200px;padding:10px 12px;background:#F2F3F5;border:1px dashed var(--border);border-radius:6px">
+            <span class="arco-badge" style="background:var(--primary)">Alert type=info</span>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">离线模式 · 报告使用模板生成。连接 LLM 获取更详细分析。</div>
+            <div style="margin-top:8px"><span class="arco-badge">Descriptions</span>
+              <div style="font-size:10px;color:var(--text-secondary);margin-top:4px">气候分类: Koppen Af · 数据来源: 手动输入 · 生成: 模板推理</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 设置 Modal ═══ -->
+<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#FFF;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.15);width:480px;z-index:100;display:none" id="settingsModal">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+    <span class="arco-label">Modal maskClosable</span><span style="font-size:11px;color:var(--text-secondary)" onclick="document.getElementById('settingsModal').style.display='none'" style="cursor:pointer">✕ 关闭</span>
+  </div>
+  <div style="padding:16px 20px">
+    <span class="arco-label">Form · Form.Item</span>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+      <div><div style="font-size:10px">API 地址</div><div style="height:28px;border:1px solid var(--border);border-radius:4px;background:#F9F9F9;padding:0 8px;font-size:10px;color:#C9CDD4;line-height:28px">Input</div></div>
+      <div><div style="font-size:10px">API Key</div><div style="height:28px;border:1px solid var(--border);border-radius:4px;background:#F9F9F9;padding:0 8px;font-size:10px;color:#C9CDD4;line-height:28px">Input.Password</div></div>
+      <div><div style="font-size:10px">模型</div><div style="height:28px;border:1px solid var(--border);border-radius:4px;background:#F9F9F9;padding:0 8px;font-size:10px;color:#C9CDD4;line-height:28px">Input</div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">
+      <span class="btn-mock default">测试连接</span><span class="btn-mock primary">保存</span>
+    </div>
+  </div>
+  <div style="padding:12px 20px;border-top:1px solid var(--border);background:#F9F9F9;border-radius:0 0 8px 8px">
+    <span class="arco-label">Descriptions</span><div style="font-size:10px;color:var(--text-secondary);margin-top:4px">ClimateScope v1.0 · MIT</div>
+  </div>
+</div>
+
+<!-- ═══ FULLSCREEN OVERLAYS ═══ -->
+
+<!-- Chart FS 1 -->
+<div class="fs-overlay" id="chartFs1">
+  <div class="fs-overlay-toolbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="ds-tag ds1">热带雨林</span>
+      <span style="font-size:14px;font-weight:600">数据集 1 — 气温与降水量图表</span>
+      <span class="arco-badge">全屏展示</span>
+    </div>
+    <span class="fs-close" onclick="closeFs('chartFs1')">✕</span>
+  </div>
+  <div class="fs-overlay-body" style="display:flex;align-items:center;justify-content:center">
+    <div style="width:90%;max-width:1100px;height:70vh;background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:24px;position:relative">
+      <div style="position:absolute;inset:40px 40px 40px 60px">
+        <div class="chart-bars" style="height:60%">
+          <div class="chart-bar ds1" style="height:30%"></div><div class="chart-bar ds1" style="height:55%"></div><div class="chart-bar ds1" style="height:80%"></div><div class="chart-bar ds1" style="height:45%"></div><div class="chart-bar ds1" style="height:65%"></div><div class="chart-bar ds1" style="height:100%"></div><div class="chart-bar ds1" style="height:90%"></div><div class="chart-bar ds1" style="height:40%"></div><div class="chart-bar ds1" style="height:25%"></div><div class="chart-bar ds1" style="height:70%"></div><div class="chart-bar ds1" style="height:85%"></div><div class="chart-bar ds1" style="height:35%"></div>
+        </div>
+        <div class="chart-line ds1" style="top:45%"></div>
+        <div style="position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;color:var(--text-secondary);font-size:11px"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+      </div>
+      <div style="position:absolute;bottom:16px;left:24px;font-size:11px;color:var(--text-secondary)">ECharts 双Y轴 · 柱=降水量(mm) · 折线=气温(°C)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Chart FS 2 -->
+<div class="fs-overlay" id="chartFs2">
+  <div class="fs-overlay-toolbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="ds-tag ds2">温带大陆</span>
+      <span style="font-size:14px;font-weight:600">数据集 2 — 气温与降水量图表</span>
+      <span class="arco-badge">全屏展示</span>
+    </div>
+    <span class="fs-close" onclick="closeFs('chartFs2')">✕</span>
+  </div>
+  <div class="fs-overlay-body" style="display:flex;align-items:center;justify-content:center">
+    <div style="width:90%;max-width:1100px;height:70vh;background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:24px;position:relative">
+      <div style="position:absolute;inset:40px 40px 40px 60px">
+        <div class="chart-bars" style="height:60%">
+          <div class="chart-bar ds2" style="height:15%"></div><div class="chart-bar ds2" style="height:25%"></div><div class="chart-bar ds2" style="height:50%"></div><div class="chart-bar ds2" style="height:70%"></div><div class="chart-bar ds2" style="height:85%"></div><div class="chart-bar ds2" style="height:95%"></div><div class="chart-bar ds2" style="height:100%"></div><div class="chart-bar ds2" style="height:80%"></div><div class="chart-bar ds2" style="height:55%"></div><div class="chart-bar ds2" style="height:30%"></div><div class="chart-bar ds2" style="height:10%"></div><div class="chart-bar ds2" style="height:5%"></div>
+        </div>
+        <div class="chart-line ds2" style="top:48%"></div>
+        <div style="position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;color:var(--text-secondary);font-size:11px"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chart FS 3 (Skeleton) -->
+<div class="fs-overlay" id="chartFs3">
+  <div class="fs-overlay-toolbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="ds-tag pending">待判断</span>
+      <span style="font-size:14px;font-weight:600">数据集 3 — 数据不完整</span>
+      <span class="arco-badge" style="background:#86909C">Skeleton</span>
+    </div>
+    <span class="fs-close" onclick="closeFs('chartFs3')">✕</span>
+  </div>
+  <div class="fs-overlay-body" style="display:flex;align-items:center;justify-content:center">
+    <div style="width:90%;max-width:1100px;height:70vh;background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:24px">
+      <div class="skeleton-block">
+        <div class="skel-bar medium" style="height:16px;width:40%"></div>
+        <div class="skel-bar short" style="height:14px;width:25%"></div>
+        <div class="skel-chart" style="margin-top:16px">
+          <div class="skel-col" style="height:30%"></div><div class="skel-col" style="height:55%"></div><div class="skel-col" style="height:80%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:40%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:20%"></div><div class="skel-col" style="height:0%"></div><div class="skel-col" style="height:10%"></div>
+        </div>
+        <div class="skeleton-label" style="font-size:13px">Skeleton — 仅填写 6/12 个月，数据不完整，图表区显示骨架屏占位</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Report FS -->
+<div class="fs-overlay" id="reportFs">
+  <div class="fs-overlay-toolbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:14px;font-weight:600">气候分析报告 — 全屏展示</span>
+      <span class="arco-badge">文档式布局 · 可滚动</span>
+    </div>
+    <span class="fs-close" onclick="closeFs('reportFs')">✕</span>
+  </div>
+  <div class="fs-overlay-body">
+    <div style="max-width:900px;margin:0 auto">
+      <!-- Hero -->
+      <div style="background:linear-gradient(135deg,#E8F3FF,#D6E8FF);border-radius:8px;padding:32px;margin-bottom:16px">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          <span style="font-size:20px;font-weight:700;color:#1D2129">Typography.Title — 气候分析报告</span>
+          <span class="ds-tag ds1">热带雨林气候</span>
+        </div>
+        <div style="display:flex;gap:20px;flex-wrap:wrap">
+          <div><span class="arco-badge" style="font-size:8px">Statistic</span><div style="font-size:28px;font-weight:700;color:var(--ds1)">26.8<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">°C</span></div><div class="stat-lbl">年均温</div></div>
+          <div><span class="arco-badge" style="font-size:8px">Statistic</span><div style="font-size:28px;font-weight:700;color:var(--primary)">1,842<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">mm</span></div><div class="stat-lbl">年降水量</div></div>
+          <div><span class="arco-badge" style="font-size:8px">Statistic</span><div style="font-size:28px;font-weight:700;color:var(--primary)">32.5<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">°C</span></div><div class="stat-lbl">最热月(7月)</div></div>
+          <div><span class="arco-badge" style="font-size:8px">Statistic</span><div style="font-size:28px;font-weight:700;color:var(--primary)">18.2<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">°C</span></div><div class="stat-lbl">最冷月(1月)</div></div>
+        </div>
+      </div>
+      <!-- List -->
+      <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:6px;padding:16px;margin-bottom:16px">
+        <span class="arco-label">List size=small — 判断依据</span>
+        <div style="font-size:12px;color:var(--text);line-height:1.8;margin-top:6px">
+          • 最冷月均温 &gt; 18°C &nbsp; • 全年各月降水量均 &gt; 60mm &nbsp; • 气温年较差 &lt; 5°C &nbsp; • 符合热带雨林气候 (Af)
+        </div>
+      </div>
+      <!-- 横滚：描述+图片 -->
+      <div style="margin-bottom:16px">
+        <span class="arco-label">横滚容器 — 气候描述 + 植被实景</span>
+        <div class="h-scroll" style="margin-top:8px">
+          <div class="h-scroll-card"><span class="arco-badge">Typography.Paragraph</span><div style="font-size:11px;color:var(--text);line-height:1.6;margin-top:6px">全年高温多雨，月均温>26°C，年降水量超1,800mm且分布均匀。</div></div>
+          <div class="h-scroll-card"><span class="arco-badge">Typography.Paragraph</span><div style="font-size:11px;color:var(--text);line-height:1.6;margin-top:6px">降水峰值6月(280mm)，最低2月(120mm)，各月均>60mm。</div></div>
+          <div class="h-scroll-card"><span class="arco-badge">Image 16:9</span><div class="img-placeholder" style="height:180px;margin-top:6px">Image — 热带雨林实景照片</div></div>
+          <div class="h-scroll-card"><span class="arco-badge">Image 16:9</span><div class="img-placeholder" style="height:180px;margin-top:6px">Image — 植被分层示意</div></div>
+          <div class="h-scroll-card"><span class="arco-badge">Image 16:9</span><div class="img-placeholder" style="height:180px;margin-top:6px">Image — 自然带分布图</div></div>
+        </div>
+      </div>
+      <!-- Table + Alert -->
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="flex:1 1 55%;min-width:280px;background:var(--card-bg);border:1px solid var(--border);border-radius:6px;padding:14px">
+          <span class="arco-label">Table — 多数据集对比</span>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;font-size:11px;margin-top:8px">
+            <span style="font-weight:600">指标</span><span style="font-weight:600">DS1</span><span style="font-weight:600">DS2</span><span style="font-weight:600">DS3</span>
+            <span>年均温</span><span>26.8°C</span><span>15.2°C</span><span style="color:var(--text-hint)">—</span>
+            <span>降水</span><span>1,842mm</span><span>680mm</span><span style="color:var(--text-hint)">—</span>
+            <span>类型</span><span><span class="ds-tag ds1" style="font-size:10px">热带雨林</span></span><span><span class="ds-tag ds2" style="font-size:10px">温带大陆</span></span><span><span class="ds-tag pending" style="font-size:10px">待判断</span></span>
+          </div>
+        </div>
+        <div style="flex:1 1 40%;min-width:220px;padding:14px;background:#F2F3F5;border-radius:6px">
+          <span class="arco-badge">Alert info</span><div style="font-size:11px;color:var(--text-secondary);margin-top:4px">离线模式 · 连接LLM获取详细分析</div>
+          <div style="margin-top:8px"><span class="arco-badge">Descriptions</span><div style="font-size:10px;color:var(--text-secondary);margin-top:4px">Koppen: Af · 输入: 手动 · 生成: 模板</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom labels -->
+<div style="position:fixed;bottom:8px;left:8px;background:rgba(29,33,41,.85);color:#FFF;padding:6px 12px;border-radius:4px;font-size:10px;z-index:200">
+  <strong>ConfigProvider</strong> zhCN | medium | arcoblue-6
+</div>
+<div style="position:fixed;bottom:40px;right:12px;background:rgba(29,33,41,.85);color:#FFF;padding:6px 12px;border-radius:4px;font-size:10px;z-index:200;text-align:right">
+  <strong>全屏方案</strong>：position:fixed overlay（非Modal）<br>图表extra=IconExpand · 报告区toolbar展开按钮<br><strong>移动</strong>：输入→Drawer | 图表→Carousel | 报告→Collapse
+</div>
+
+<script>
+// ═══ 全屏拖放 ═══
+(function(){
+  var ov=document.getElementById('dropOverlay'),c=0;
+  function s(){c++;ov.classList.add('show')}
+  function h(){c=Math.max(0,c-1);if(c===0)ov.classList.remove('show')}
+  document.addEventListener('dragenter',function(e){e.preventDefault();s()});
+  document.addEventListener('dragover',function(e){e.preventDefault();s()});
+  document.addEventListener('dragleave',function(e){e.preventDefault();h()});
+  document.addEventListener('drop',function(e){e.preventDefault();h()});
+})();
+
+// ═══ 全屏展开 ═══
+function openFs(id){document.getElementById(id).classList.add('show');document.body.style.overflow='hidden'}
+function closeFs(id){document.getElementById(id).classList.remove('show');document.body.style.overflow=''}
+// ESC 关闭全屏
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('.fs-overlay.show').forEach(function(el){el.classList.remove('show')});document.body.style.overflow=''}});
+</script>
+</body>
+</html>
