@@ -1,0 +1,340 @@
+/* ═══ ClimateScope4SE — 全局样式 ═══ */
+
+/* Arco CSS 变量使用 Arco 默认主题，无需额外覆盖 */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  height: 100vh;
+  overflow: hidden;
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  font-size: 13px;
+  color: var(--color-text-1, #1D2129);
+  background: var(--color-fill-1, #F9F9F9);
+}
+
+/* ═══ 应用外层 ═══ */
+.app-shell {
+  display: flex;
+  height: 100vh;
+  gap: 0;
+}
+
+/* ═══ 左侧面板 ═══ */
+.left-panel {
+  position: relative;
+  flex-shrink: 0;
+  background: var(--color-fill-1, #F9F9F9);
+}
+
+.resize-handle-h {
+  position: absolute;
+  right: -3px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--color-primary-3, #94BFFF);
+  cursor: col-resize;
+  border-radius: 3px;
+  z-index: 10;
+  transition: background 0.2s;
+}
+.resize-handle-h:hover {
+  background: var(--color-primary-6, #165DFF);
+}
+
+.left-panel-inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-right: 6px;
+}
+
+/* ═══ 右侧面板 ═══ */
+.right-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-fill-1, #F9F9F9);
+}
+
+/* ═══ 控件栏 ═══ */
+.controls-bar {
+  flex-shrink: 0;
+  background: #fff;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--color-fill-3, #E5E6EB);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.controls-bar .page-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-1);
+  white-space: nowrap;
+}
+
+/* ═══ 图表区域 ═══ */
+.chart-area-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 180px;
+  position: relative;
+}
+
+.chart-area-container {
+  flex: 1;
+  overflow: hidden;
+  background: #fff;
+  position: relative;
+}
+
+.resize-handle-v {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: var(--color-primary-3, #94BFFF);
+  cursor: row-resize;
+  border-radius: 3px;
+  z-index: 10;
+  transition: background 0.2s;
+}
+.resize-handle-v:hover {
+  background: var(--color-primary-6, #165DFF);
+}
+
+/* 图表横向滚动容器 */
+.chart-scroll {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 100%;
+  align-items: stretch;
+}
+.chart-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.chart-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-fill-3, #E5E6EB);
+  border-radius: 3px;
+}
+
+/* 叠加模式下的全宽图表 */
+.chart-overlay {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+}
+
+/* ═══ 图表卡片 ═══ */
+.chart-card {
+  flex-shrink: 0;
+  background: #fff;
+  border: 1px solid var(--color-fill-3, #E5E6EB);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+.chart-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.chart-card-header {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-fill-3, #E5E6EB);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+.chart-card-header .header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.chart-card-body {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  min-height: 120px;
+}
+
+/* ═══ 报告区域 ═══ */
+.report-area {
+  flex-shrink: 0;
+  background: var(--color-fill-1, #F9F9F9);
+  border-top: 1px solid var(--color-fill-3, #E5E6EB);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.report-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--color-fill-3, #E5E6EB);
+  background: #fff;
+}
+
+.report-toolbar .report-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-1);
+}
+
+.report-doc {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 20px;
+}
+
+.report-doc .doc-section {
+  margin-bottom: 16px;
+}
+.report-doc .doc-section:last-child {
+  margin-bottom: 0;
+}
+
+/* 横滚容器 */
+.h-scroll {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.h-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+.h-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-fill-3, #E5E6EB);
+  border-radius: 3px;
+}
+
+.h-scroll-card {
+  min-width: 260px;
+  max-width: 380px;
+  flex-shrink: 0;
+  background: #fff;
+  border: 1px solid var(--color-fill-3, #E5E6EB);
+  border-radius: 6px;
+  padding: 14px;
+}
+
+/* ═══ 全屏遮罩 ═══ */
+.fs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+}
+
+.fs-overlay-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  background: rgba(29, 33, 41, 0.92);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.fs-overlay-body {
+  flex: 1;
+  overflow: auto;
+  background: var(--color-fill-1, #F9F9F9);
+  padding: 24px;
+}
+
+/* ═══ 全屏拖放导入 ═══ */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(29, 33, 41, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.drop-overlay-inner {
+  background: #fff;
+  border: 3px dashed var(--color-primary-6, #165DFF);
+  border-radius: 12px;
+  padding: 48px 64px;
+  text-align: center;
+}
+
+.drop-overlay-inner .drop-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+  color: var(--color-primary-6, #165DFF);
+}
+
+.drop-overlay-inner .drop-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-1);
+  margin-bottom: 6px;
+}
+
+.drop-overlay-inner .drop-desc {
+  font-size: 13px;
+  color: var(--color-text-3, #86909C);
+}
+
+/* ═══ 移动端提示 ═══ */
+@media (max-width: 768px) {
+  .app-shell {
+    flex-direction: column;
+  }
+  .left-panel {
+    display: none; /* 移动端使用 Drawer */
+  }
+  .controls-bar {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+}
+
+/* ═══ 滚动条全局美化 ═══ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-fill-3, #E5E6EB);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-4, #C9CDD4);
+}
