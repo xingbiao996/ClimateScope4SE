@@ -6,7 +6,9 @@ import type { DatasetStats, ClimateResult, MonthlyData } from '../types'
 
 /** 计算数据集统计指标 */
 export function computeStats(months: MonthlyData[]): DatasetStats {
-  const validMonths = months.filter((m) => m.temp !== null && m.precip !== null)
+  const validMonths = months.filter(
+    (m) => m.temp !== null && m.precip !== null && !isNaN(m.temp) && !isNaN(m.precip)
+  )
   const completeMonths = validMonths.length
 
   if (completeMonths === 0) {
@@ -247,7 +249,7 @@ export function classifyClimate(months: MonthlyData[]): ClimateResult | null {
     const minMonthlyPrecip = Math.min(...precip)
 
     // 亚热带湿润 Cf / 海洋性 Cf
-    if (coldTemp >= 0 && precipRatio > 0.3 && minMonthlyPrecip > 0) {
+    if (coldTemp >= 0 && precipRatio > 0.3 && minMonthlyPrecip >= 0) {
       if (hotTemp >= 22) {
         criteria.push(`最冷月均温 ${coldTemp.toFixed(1)}°C ∈ (0, 18)`)
         criteria.push(`最热月均温 ${hotTemp.toFixed(1)}°C ≥ 22°C，降水较均匀`)
@@ -282,7 +284,7 @@ export function classifyClimate(months: MonthlyData[]): ClimateResult | null {
   }
 
   // ━━━ 冷温带气候 D（最冷月 ≤ 0°C，最热月 > 10°C）━━━
-  if (coldTemp <= 0 && hotTemp > 10) {
+  if (coldTemp <= 0 && hotTemp >= 10) {
     if (coldTemp <= -38) {
       criteria.push(`最冷月均温 ${coldTemp.toFixed(1)}°C ≤ -38°C`)
       criteria.push('冬季极寒，夏季短暂凉爽')

@@ -7,7 +7,13 @@ import {
   Alert,
   Descriptions,
   Button,
+  Typography,
+  Empty,
+  Table,
+  Grid,
+  Space,
 } from '@arco-design/web-react'
+import type { TableColumnProps } from '@arco-design/web-react'
 import { IconExpand } from '@arco-design/web-react/icon'
 import type { Dataset, DatasetStats } from '../types'
 import { getDatasetColor } from '../types'
@@ -17,6 +23,9 @@ interface Props {
   datasets: Dataset[]
   onExpandReport: () => void
 }
+
+const { Title, Text } = Typography
+const { Row, Col } = Grid
 
 const MONTH_NAMES = [
   '1月', '2月', '3月', '4月', '5月', '6月',
@@ -32,66 +41,55 @@ function StatsRow({ ds, index }: { ds: Dataset; index: number }) {
   if (stats.completeMonths < 12) return null
 
   return (
-    <div style={{ marginBottom: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <span style={{ fontWeight: 600, fontSize: 14 }}>{ds.name}</span>
+    <div className="report-stats-row">
+      <Space size="mini" className="report-stats-title">
+        <strong>{ds.name}</strong>
         {cr && (
-          <Tag
-            size="small"
-            style={{
-              background: color.bg,
-              color: color.hex,
-              borderColor: `${color.hex}40`,
-              fontWeight: 500,
-            }}
-          >
+          <Tag size="small" color={color.name as any}>
             {cr.nameZh}
           </Tag>
         )}
-      </div>
+      </Space>
 
       {/* 四格统计数值 */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-          gap: 8,
-          marginBottom: 12,
-        }}
-      >
-        <Card bordered style={{ textAlign: 'center' }}>
-          <Statistic
-            value={stats.annualMeanTemp?.toFixed(1)}
-            suffix="°C"
-            extra="年均温"
-            styleValue={{ color: color.hex, fontSize: 22, fontWeight: 700 }}
-          />
-        </Card>
-        <Card bordered style={{ textAlign: 'center' }}>
-          <Statistic
-            value={stats.annualTotalPrecip?.toLocaleString()}
-            suffix="mm"
-            extra="年降水量"
-            styleValue={{ fontSize: 22, fontWeight: 700 }}
-          />
-        </Card>
-        <Card bordered style={{ textAlign: 'center' }}>
-          <Statistic
-            value={stats.hottestMonth?.temp.toFixed(1)}
-            suffix="°C"
-            extra={stats.hottestMonth ? `最热月 (${MONTH_NAMES[stats.hottestMonth.month]})` : '—'}
-            styleValue={{ color: '#F53F3F', fontSize: 22, fontWeight: 700 }}
-          />
-        </Card>
-        <Card bordered style={{ textAlign: 'center' }}>
-          <Statistic
-            value={stats.coldestMonth?.temp.toFixed(1)}
-            suffix="°C"
-            extra={stats.coldestMonth ? `最冷月 (${MONTH_NAMES[stats.coldestMonth.month]})` : '—'}
-            styleValue={{ color: '#165DFF', fontSize: 22, fontWeight: 700 }}
-          />
-        </Card>
-      </div>
+      <Row gutter={[8, 8]} className="report-stats-grid">
+        <Col flex={1}>
+          <Card bordered className="report-stat-card">
+            <Statistic
+              value={stats.annualMeanTemp?.toFixed(1)}
+              suffix="°C"
+              extra="年均温"
+            />
+          </Card>
+        </Col>
+        <Col flex={1}>
+          <Card bordered className="report-stat-card">
+            <Statistic
+              value={stats.annualTotalPrecip?.toLocaleString()}
+              suffix="mm"
+              extra="年降水量"
+            />
+          </Card>
+        </Col>
+        <Col flex={1}>
+          <Card bordered className="report-stat-card">
+            <Statistic
+              value={stats.hottestMonth?.temp.toFixed(1)}
+              suffix="°C"
+              extra={stats.hottestMonth ? `最热月 (${MONTH_NAMES[stats.hottestMonth.month]})` : '—'}
+            />
+          </Card>
+        </Col>
+        <Col flex={1}>
+          <Card bordered className="report-stat-card">
+            <Statistic
+              value={stats.coldestMonth?.temp.toFixed(1)}
+              suffix="°C"
+              extra={stats.coldestMonth ? `最冷月 (${MONTH_NAMES[stats.coldestMonth.month]})` : '—'}
+            />
+          </Card>
+        </Col>
+      </Row>
 
       {/* 判断依据 */}
       {cr && (
@@ -99,63 +97,40 @@ function StatsRow({ ds, index }: { ds: Dataset; index: number }) {
           bordered
           size="small"
           title="判断依据"
-          style={{ marginBottom: 12 }}
-          bodyStyle={{ padding: '10px 14px' }}
+          className="report-criteria-card"
         >
-          <div style={{ fontSize: 12, lineHeight: 1.9, color: 'var(--color-text-2)' }}>
+          <Typography.Text type="secondary">
             {cr.criteria.map((c, i) => (
               <div key={i}>• {c}</div>
             ))}
-            <div style={{ marginTop: 4 }}>
+            <div className="report-criteria-code">
               • Köppen 分类代码：<Tag size="small">{cr.koppenCode}</Tag>
             </div>
-          </div>
+          </Typography.Text>
         </Card>
       )}
 
       {/* 气候描述 + 植被 —— 横滚区域 */}
-      <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-2)', marginBottom: 8 }}>
-          气候描述与植被实景
-        </div>
+      <div className="report-scroll-section">
+        <Text type="secondary" className="report-scroll-title">
+          <strong>气候描述与植被实景</strong>
+        </Text>
         <div className="h-scroll">
-          <div className="h-scroll-card">
-            <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 8 }}>
-              气候特征
-            </div>
-            <div style={{ fontSize: 12, lineHeight: 1.8, color: 'var(--color-text-2)' }}>
-              {generateClimateDescription(cr, stats)}
-            </div>
-          </div>
-          <div className="h-scroll-card">
-            <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 8 }}>
-              植被与自然带
-            </div>
-            <div style={{ fontSize: 12, lineHeight: 1.8, color: 'var(--color-text-2)' }}>
-              {generateVegetationDescription(cr)}
-            </div>
-          </div>
+          <Card bordered size="small" className="h-scroll-card">
+            <Text type="secondary" className="report-card-title"><strong>气候特征</strong></Text>
+            <Text>{generateClimateDescription(cr, stats)}</Text>
+          </Card>
+          <Card bordered size="small" className="h-scroll-card">
+            <Text type="secondary" className="report-card-title"><strong>植被与自然带</strong></Text>
+            <Text>{generateVegetationDescription(cr)}</Text>
+          </Card>
           {[1, 2].map((n) => (
-            <div key={n} className="h-scroll-card">
-              <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 8 }}>
-                实景参考 {n}
+            <Card key={n} bordered size="small" className="h-scroll-card">
+              <Text type="secondary" className="report-card-title"><strong>实景参考 {n}</strong></Text>
+              <div className="report-image-placeholder">
+                植被实景图片
               </div>
-              <div
-                style={{
-                  height: 160,
-                  background: 'var(--color-fill-2)',
-                  border: '1px dashed var(--color-fill-3)',
-                  borderRadius: 4,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--color-text-4)',
-                  fontSize: 12,
-                }}
-              >
-                🖼 植被实景图片
-              </div>
-            </div>
+            </Card>
           ))}
         </div>
       </div>
@@ -168,7 +143,7 @@ function generateClimateDescription(
   cr: ReturnType<typeof classifyClimate>,
   stats: DatasetStats,
 ): string {
-  if (!cr || !stats.annualMeanTemp || !stats.annualTotalPrecip) return '数据不足'
+  if (!cr || stats.annualMeanTemp === null || stats.annualTotalPrecip === null) return '数据不足'
 
   const parts = [
     `该地区属于${cr.nameZh}（${cr.koppenCode}），`,
@@ -231,7 +206,7 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
     <div className="report-area">
       {/* 工具栏 */}
       <div className="report-toolbar">
-        <span className="report-title">气候分析报告</span>
+        <Title heading={5}>气候分析报告</Title>
         <Button
           type="text"
           icon={<IconExpand />}
@@ -246,24 +221,19 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
       {/* 文档内容 */}
       <div className="report-doc">
         {!hasData ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: 48,
-              color: 'var(--color-text-4)',
-            }}
-          >
-            <div style={{ fontSize: 32, marginBottom: 12 }}>📊</div>
-            <div style={{ fontSize: 14, marginBottom: 6 }}>
-              暂无分析报告
-            </div>
-            <div style={{ fontSize: 12 }}>
-              请在左侧输入完整的气温与降水量数据（12 个月），
-              <br />
-              然后点击「生成分析报告」
-            </div>
-          </div>
-        ) : (
+          <Empty
+            className="report-empty"
+            description={
+              <>
+                <Text type="secondary" className="report-empty-title">
+                  <strong>暂无分析报告</strong>
+                </Text>
+                <Text type="secondary">
+                  输入完整 12 个月数据后点击「生成报告」
+                </Text>
+              </>
+            }
+          />) : (
           <>
             {/* 每个数据集的统计与判断 */}
             {completeDatasets.map((ds, i) => (
@@ -276,102 +246,84 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
             {/* 多数据集对比表格 */}
             {completeDatasets.length > 1 && (
               <div className="doc-section">
-                <Card
-                  bordered
-                  size="small"
-                  title="多数据集对比"
-                >
-                  <div style={{ overflow: 'auto' }}>
-                    <table
-                      style={{
-                        width: '100%',
-                        borderCollapse: 'collapse',
-                        fontSize: 12,
-                      }}
-                    >
-                      <thead>
-                        <tr style={{ background: 'var(--color-fill-2)' }}>
-                          <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid var(--color-fill-3)' }}>
-                            指标
-                          </th>
-                          {completeDatasets.map((ds) => (
-                            <th
-                              key={ds.id}
-                              style={{ padding: '8px 12px', textAlign: 'center', borderBottom: '1px solid var(--color-fill-3)' }}
-                            >
-                              {ds.name}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(['年均温', '年降水量', '最热月', '最冷月', '气候类型'] as const).map((metric) => (
-                          <tr key={metric}>
-                            <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--color-fill-3)', fontWeight: 500 }}>
-                              {metric}
-                            </td>
-                            {completeDatasets.map((ds) => {
-                              const stats = computeStats(ds.months)
-                              const cr = classifyClimate(ds.months)
-                              const color = getDatasetColor(datasets.indexOf(ds))
+                {(() => {
+                  // 构建 Arco Table 的列定义
+                  const columns: TableColumnProps<Record<string, string | number>>[] = [
+                    {
+                      title: '指标',
+                      dataIndex: 'metric',
+                      width: 100,
+                      fixed: 'left',
+                    },
+                    ...completeDatasets.map((ds) => ({
+                      title: ds.name,
+                      dataIndex: ds.id,
+                      align: 'center' as const,
+                      render: (val: unknown) => {
+                        if (!val) return '—'
+                        // 气候类型列：显示 Tag
+                        const cr = classifyClimate(ds.months)
+                        const color = getDatasetColor(datasets.indexOf(ds))
+                        if (typeof val === 'string' && cr && val === cr.nameZh) {
+                          return (
+                            <Tag size="small" color={color.name as any}>
+                              {val}
+                            </Tag>
+                          )
+                        }
+                        return String(val)
+                      },
+                    })),
+                  ]
 
-                              let value: string
-                              switch (metric) {
-                                case '年均温':
-                                  value = stats.annualMeanTemp != null ? `${stats.annualMeanTemp.toFixed(1)}°C` : '—'
-                                  break
-                                case '年降水量':
-                                  value = stats.annualTotalPrecip != null ? `${stats.annualTotalPrecip.toLocaleString()}mm` : '—'
-                                  break
-                                case '最热月':
-                                  value = stats.hottestMonth
-                                    ? `${MONTH_NAMES[stats.hottestMonth.month]} ${stats.hottestMonth.temp.toFixed(1)}°C`
-                                    : '—'
-                                  break
-                                case '最冷月':
-                                  value = stats.coldestMonth
-                                    ? `${MONTH_NAMES[stats.coldestMonth.month]} ${stats.coldestMonth.temp.toFixed(1)}°C`
-                                    : '—'
-                                  break
-                                case '气候类型':
-                                  value = cr ? cr.nameZh : '待判断'
-                                  break
-                                default:
-                                  value = '—'
-                              }
+                  // 构建表格数据（每行一个指标）
+                  const metrics = ['年均温', '年降水量', '最热月', '最冷月', '气候类型'] as const
+                  const data = metrics.map((metric) => {
+                    const row: Record<string, string | number> = { metric, key: metric }
+                    completeDatasets.forEach((ds) => {
+                      const stats = computeStats(ds.months)
+                      const cr = classifyClimate(ds.months)
+                      let value: string
+                      switch (metric) {
+                        case '年均温':
+                          value = stats.annualMeanTemp != null ? `${stats.annualMeanTemp.toFixed(1)}°C` : '—'
+                          break
+                        case '年降水量':
+                          value = stats.annualTotalPrecip != null ? `${stats.annualTotalPrecip.toLocaleString()}mm` : '—'
+                          break
+                        case '最热月':
+                          value = stats.hottestMonth
+                            ? `${MONTH_NAMES[stats.hottestMonth.month]} ${stats.hottestMonth.temp.toFixed(1)}°C`
+                            : '—'
+                          break
+                        case '最冷月':
+                          value = stats.coldestMonth
+                            ? `${MONTH_NAMES[stats.coldestMonth.month]} ${stats.coldestMonth.temp.toFixed(1)}°C`
+                            : '—'
+                          break
+                        case '气候类型':
+                          value = cr ? cr.nameZh : '待判断'
+                          break
+                        default:
+                          value = '—'
+                      }
+                      row[ds.id] = value
+                    })
+                    return row
+                  })
 
-                              return (
-                                <td
-                                  key={ds.id}
-                                  style={{
-                                    padding: '8px 12px',
-                                    textAlign: 'center',
-                                    borderBottom: '1px solid var(--color-fill-3)',
-                                  }}
-                                >
-                                  {metric === '气候类型' && cr ? (
-                                    <Tag
-                                      size="small"
-                                      style={{
-                                        background: color.bg,
-                                        color: color.hex,
-                                        borderColor: `${color.hex}40`,
-                                      }}
-                                    >
-                                      {value}
-                                    </Tag>
-                                  ) : (
-                                    value
-                                  )}
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
+                  return (
+                    <Card bordered size="small" title="多数据集对比">
+                      <Table
+                        border={{ wrapper: true, cell: true }}
+                        columns={columns}
+                        data={data}
+                        pagination={false}
+                        size="small"
+                      />
+                    </Card>
+                  )
+                })()}
               </div>
             )}
 
@@ -380,7 +332,7 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
               <Alert
                 type="info"
                 content="离线模式 — 报告基于本地气候分类算法生成。连接 LLM 可获取更详细的分析报告。"
-                style={{ marginBottom: 12 }}
+                className="report-offline-alert"
               />
               <Descriptions
                 border

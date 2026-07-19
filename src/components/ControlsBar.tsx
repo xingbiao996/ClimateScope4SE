@@ -1,6 +1,8 @@
-import { Button, Radio, Slider } from '@arco-design/web-react'
+import { Button, Radio, Slider, Typography, Space } from '@arco-design/web-react'
 import { IconSettings } from '@arco-design/web-react/icon'
 import type { ViewMode } from '../types'
+
+const { Title } = Typography
 
 interface Props {
   viewMode: ViewMode
@@ -21,27 +23,23 @@ export default function ControlsBar({
 }: Props) {
   return (
     <div className="controls-bar">
-      <span className="page-title">ClimateScope 气候探境</span>
+      <Title heading={5}>ClimateScope 气候探境</Title>
 
-      <div style={{ flex: 1 }} />
+      <div className="controls-bar-spacer" />
 
       {/* 对比模式下的卡片宽度滑块 */}
       {viewMode === 'compare' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 160 }}>
-          <span style={{ fontSize: 11, color: 'var(--color-text-3)', whiteSpace: 'nowrap' }}>
-            卡片宽度
-          </span>
+        <Space size="mini" className="controls-bar-slider">
+          <Typography.Text type="secondary">卡片宽度</Typography.Text>
           <Slider
             value={chartWidth}
-            onChange={(v) => onChangeWidth(v as number)}
+            onChange={(v) => onChangeWidth(typeof v === 'number' ? v : v[0])}
             min={280}
             max={770}
-            style={{ width: 100 }}
+            className="controls-bar-slider__input"
           />
-          <span style={{ fontSize: 11, color: 'var(--color-text-3)', minWidth: 32, textAlign: 'right' }}>
-            {chartWidth}px
-          </span>
-        </div>
+          <Typography.Text type="secondary">{chartWidth}px</Typography.Text>
+        </Space>
       )}
 
       {/* 模式切换 */}
@@ -49,21 +47,17 @@ export default function ControlsBar({
         value={viewMode}
         onChange={(v) => onChangeMode(v as ViewMode)}
         type="button"
-        size="small"
+        size="mini"
       >
-        <Radio value="compare">对比模式</Radio>
-        <Radio value="overlay">叠加模式</Radio>
+        <Radio value="compare">对比</Radio>
+        <Radio value="overlay">叠加</Radio>
       </Radio.Group>
 
-      <Button type="primary" onClick={onGenerateReport} size="small">
-        生成分析报告
+      <Button type="primary" onClick={onGenerateReport} size="mini">
+        生成报告
       </Button>
 
-      <Button
-        icon={<IconSettings />}
-        onClick={onOpenSettings}
-        size="small"
-      >
+      <Button icon={<IconSettings />} onClick={onOpenSettings} size="mini">
         设置
       </Button>
     </div>

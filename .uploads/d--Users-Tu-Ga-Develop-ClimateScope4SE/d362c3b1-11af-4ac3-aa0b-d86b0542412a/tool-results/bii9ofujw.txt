@@ -1,0 +1,1280 @@
+warning: in the working copy of 'index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/App.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/App.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/DataInputPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/ReportArea.tsx', LF will be replaced by CRLF the next time Git touches it
+diff --git a/index.html b/index.html
+index cc273af..1144ce6 100644
+--- a/index.html
++++ b/index.html
+@@ -1,9 +1,9 @@
+ <!doctype html>
+-<html lang="en">
++<html lang="zh-CN">
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>climatescope4se</title>
++    <title>ClimateScope 气候探境</title>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/src/App.css b/src/App.css
+index 1940793..ebdf8bc 100644
+--- a/src/App.css
++++ b/src/App.css
+@@ -1,7 +1,5 @@
+ /* ═══ ClimateScope4SE — 全局样式 ═══ */
+ 
+-/* Arco CSS 变量使用 Arco 默认主题，无需额外覆盖 */
+-
+ * {
+   box-sizing: border-box;
+   margin: 0;
+@@ -17,46 +15,9 @@ html, body, #root {
+   background: var(--color-fill-1, #F9F9F9);
+ }
+ 
+-/* ═══ 应用外层 ═══ */
+-.app-shell {
+-  display: flex;
+-  height: 100vh;
+-  gap: 0;
+-}
+-
+-/* ═══ 左侧面板 ═══ */
+-.left-panel {
+-  position: relative;
+-  flex-shrink: 0;
+-  background: var(--color-fill-1, #F9F9F9);
+-}
+-
+-.resize-handle-h {
+-  position: absolute;
+-  right: -3px;
+-  top: 0;
+-  bottom: 0;
+-  width: 6px;
+-  background: var(--color-primary-3, #94BFFF);
+-  cursor: col-resize;
+-  border-radius: 3px;
+-  z-index: 10;
+-  transition: background 0.2s;
+-}
+-.resize-handle-h:hover {
+-  background: var(--color-primary-6, #165DFF);
+-}
+-
+-.left-panel-inner {
+-  height: 100%;
+-  display: flex;
+-  flex-direction: column;
+-  padding-right: 6px;
+-}
+-
+-/* ═══ 右侧面板 ═══ */
++/* ═══ 右侧面板（ResizeBox.SplitGroup 内） ═══ */
+ .right-panel {
+-  flex: 1;
++  height: 100%;
+   display: flex;
+   flex-direction: column;
+   overflow: hidden;
+@@ -82,40 +43,7 @@ html, body, #root {
+   white-space: nowrap;
+ }
+ 
+-/* ═══ 图表区域 ═══ */
+-.chart-area-wrapper {
+-  flex: 1;
+-  display: flex;
+-  flex-direction: column;
+-  overflow: hidden;
+-  min-height: 180px;
+-  position: relative;
+-}
+-
+-.chart-area-container {
+-  flex: 1;
+-  overflow: hidden;
+-  background: #fff;
+-  position: relative;
+-}
+-
+-.resize-handle-v {
+-  position: absolute;
+-  bottom: -3px;
+-  left: 0;
+-  right: 0;
+-  height: 6px;
+-  background: var(--color-primary-3, #94BFFF);
+-  cursor: row-resize;
+-  border-radius: 3px;
+-  z-index: 10;
+-  transition: background 0.2s;
+-}
+-.resize-handle-v:hover {
+-  background: var(--color-primary-6, #165DFF);
+-}
+-
+-/* 图表横向滚动容器 */
++/* ═══ 图表横向滚动容器 ═══ */
+ .chart-scroll {
+   display: flex;
+   gap: 12px;
+@@ -180,12 +108,11 @@ html, body, #root {
+ 
+ /* ═══ 报告区域 ═══ */
+ .report-area {
+-  flex-shrink: 0;
+-  background: var(--color-fill-1, #F9F9F9);
+-  border-top: 1px solid var(--color-fill-3, #E5E6EB);
++  height: 100%;
+   display: flex;
+   flex-direction: column;
+   overflow: hidden;
++  background: var(--color-fill-1, #F9F9F9);
+ }
+ 
+ .report-toolbar {
+@@ -309,20 +236,6 @@ html, body, #root {
+   color: var(--color-text-3, #86909C);
+ }
+ 
+-/* ═══ 移动端提示 ═══ */
+-@media (max-width: 768px) {
+-  .app-shell {
+-    flex-direction: column;
+-  }
+-  .left-panel {
+-    display: none; /* 移动端使用 Drawer */
+-  }
+-  .controls-bar {
+-    padding: 8px 12px;
+-    gap: 6px;
+-  }
+-}
+-
+ /* ═══ 滚动条全局美化 ═══ */
+ ::-webkit-scrollbar {
+   width: 6px;
+diff --git a/src/App.tsx b/src/App.tsx
+index b4dfd75..c1043bb 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,5 +1,5 @@
+ import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
+-import { Portal } from '@arco-design/web-react'
++import { Portal, ResizeBox } from '@arco-design/web-react'
+ import { IconUpload } from '@arco-design/web-react/icon'
+ import type { Dataset, ViewMode, LLMSettings, MonthlyData } from './types'
+ import { classifyClimate } from './utils/climate'
+@@ -10,6 +10,33 @@ import ReportArea from './components/ReportArea'
+ import SettingsModal from './components/SettingsModal'
+ import './App.css'
+ 
++/**
++ * Arco SplitGroup 运行时 API 正常但 TS 类型不完整，
++ * 通过类型声明桥接运行时行为与类型检查。
++ */
++const SplitGroup = ResizeBox.SplitGroup as unknown as React.FC<{
++  direction?: 'horizontal' | 'vertical'
++  style?: React.CSSProperties
++  className?: string
++  children?: React.ReactNode
++}> & {
++  Pane: React.FC<{
++    defaultSize?: string
++    min?: string
++    max?: string
++    size?: number
++    children?: React.ReactNode
++  }>
++}
++
++const SplitPane = (SplitGroup as any).Pane as React.FC<{
++  defaultSize?: string
++  min?: string
++  max?: string
++  size?: number
++  children?: React.ReactNode
++}>
++
+ /** 生成唯一 ID */
+ function uid(): string {
+   return `ds_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+@@ -25,22 +52,18 @@ function createEmptyDataset(name: string): Dataset {
+   }
+ }
+ 
+-/** 创建示例数据集（热带雨林） */
++/** 创建示例数据集 */
+ function createSampleDataset(index: number): Dataset {
+-  // 不同气候类型的示例数据
+-  const samples: { name: string; temps: number[]; precip: number[] }[] = [
++  const samples: { temps: number[]; precip: number[] }[] = [
+     {
+-      name: `数据集 ${index}`,
+       temps: [26.5, 26.8, 27.0, 27.2, 27.0, 26.5, 26.3, 26.5, 26.8, 27.0, 26.8, 26.5],
+       precip: [260, 220, 280, 240, 200, 120, 80, 100, 150, 200, 240, 280],
+     },
+     {
+-      name: `数据集 ${index}`,
+       temps: [-15, -10, 0, 10, 18, 24, 28, 25, 18, 8, -5, -12],
+       precip: [5, 8, 15, 25, 40, 70, 100, 85, 45, 20, 10, 5],
+     },
+     {
+-      name: `数据集 ${index}`,
+       temps: [18, 18.5, 20, 22, 26, 30, 32, 31, 28, 24, 21, 19],
+       precip: [30, 40, 60, 80, 120, 180, 250, 280, 150, 80, 50, 30],
+     },
+@@ -49,22 +72,21 @@ function createSampleDataset(index: number): Dataset {
+   const s = samples[(index - 1) % samples.length]
+   return {
+     id: uid(),
+-    name: s.name,
++    name: `数据集 ${index}`,
+     climateType: null,
+     months: s.temps.map((t, i) => ({ temp: t, precip: s.precip[i] })),
+   }
+ }
+ 
+ /** 解析 CSV 文本 */
+-function parseCSV(text: string): { temp: number | null; precip: number | null }[] {
++function parseCSV(text: string): MonthlyData[] {
+   const lines = text
+     .split('\n')
+     .map((l) => l.trim())
+     .filter((l) => l.length > 0)
+-  const months: { temp: number | null; precip: number | null }[] = []
++  const months: MonthlyData[] = []
+ 
+   for (const line of lines) {
+-    // 跳过注释/标题行
+     if (
+       line.startsWith('#') ||
+       line.includes('气温') ||
+@@ -80,17 +102,13 @@ function parseCSV(text: string): { temp: number | null; precip: number | null }[
+ 
+     const temp = parseFloat(cols[0])
+     const precip = parseFloat(cols[1])
+-
+     months.push({
+       temp: isNaN(temp) ? null : temp,
+       precip: isNaN(precip) ? null : precip,
+     })
+   }
+ 
+-  // 确保有 12 个条目
+-  while (months.length < 12) {
+-    months.push({ temp: null, precip: null })
+-  }
++  while (months.length < 12) months.push({ temp: null, precip: null })
+   return months.slice(0, 12)
+ }
+ 
+@@ -99,16 +117,55 @@ function parseJSON(text: string): MonthlyData[] | null {
+   try {
+     const data = JSON.parse(text)
+     const arr = Array.isArray(data) ? data : data.months || data.data || []
+-
+     return arr.slice(0, 12).map((item: any) => ({
+-      temp: typeof item.temp === 'number' ? item.temp : typeof item.temperature === 'number' ? item.temperature : null,
+-      precip: typeof item.precip === 'number' ? item.precip : typeof item.precipitation === 'number' ? item.precipitation : null,
++      temp:
++        typeof item.temp === 'number'
++          ? item.temp
++          : typeof item.temperature === 'number'
++            ? item.temperature
++            : null,
++      precip:
++        typeof item.precip === 'number'
++          ? item.precip
++          : typeof item.precipitation === 'number'
++            ? item.precipitation
++            : null,
+     }))
+   } catch {
+     return null
+   }
+ }
+ 
++/** 从 FileList 导入数据集 */
++function importFiles(
++  files: FileList,
++  onImport: (ds: Dataset) => void,
++) {
++  Array.from(files).forEach((file) => {
++    const reader = new FileReader()
++    reader.onload = (ev) => {
++      const text = ev.target?.result as string
++      if (!text) return
++
++      let months: MonthlyData[] | null = null
++      if (file.name.endsWith('.json')) months = parseJSON(text)
++      else if (file.name.endsWith('.csv')) months = parseCSV(text)
++
++      if (months) {
++        const name = file.name.replace(/\.(csv|json)$/i, '')
++        const cr = classifyClimate(months)
++        onImport({
++          id: uid(),
++          name,
++          climateType: cr?.nameZh ?? null,
++          months,
++        })
++      }
++    }
++    reader.readAsText(file)
++  })
++}
++
+ export default function App() {
+   // ═══ 状态管理 ═══
+   const [datasets, setDatasets] = useState<Dataset[]>([
+@@ -116,7 +173,9 @@ export default function App() {
+     createSampleDataset(2),
+     createSampleDataset(3),
+   ])
+-  const [activeDatasetId, setActiveDatasetId] = useState<string>(datasets[0]?.id ?? '')
++  const [activeDatasetId, setActiveDatasetId] = useState<string>(
++    datasets[0]?.id ?? '',
++  )
+   const [viewMode, setViewMode] = useState<ViewMode>('compare')
+   const [chartWidth, setChartWidth] = useState(350)
+   const [reportGenerated, setReportGenerated] = useState(false)
+@@ -137,59 +196,6 @@ export default function App() {
+   const [isDragOver, setIsDragOver] = useState(false)
+   const dragCounter = useRef(0)
+ 
+-  // ═══ 拖放大小 ═══
+-  const [leftWidth, setLeftWidth] = useState(420)
+-  const [chartHeight, setChartHeight] = useState<number | null>(null)
+-  const isResizingH = useRef(false)
+-  const isResizingV = useRef(false)
+-  const rightPanelRef = useRef<HTMLDivElement>(null)
+-
+-  // 水平 resize
+-  const handleHMouseDown = useCallback((e: React.MouseEvent) => {
+-    e.preventDefault()
+-    isResizingH.current = true
+-    document.body.style.cursor = 'col-resize'
+-    document.body.style.userSelect = 'none'
+-  }, [])
+-
+-  // 垂直 resize
+-  const handleVMouseDown = useCallback((e: React.MouseEvent) => {
+-    e.preventDefault()
+-    isResizingV.current = true
+-    document.body.style.cursor = 'row-resize'
+-    document.body.style.userSelect = 'none'
+-  }, [])
+-
+-  useEffect(() => {
+-    const handleMouseMove = (e: MouseEvent) => {
+-      if (isResizingH.current) {
+-        const newWidth = Math.max(280, Math.min(600, e.clientX))
+-        setLeftWidth(newWidth)
+-      }
+-      if (isResizingV.current && rightPanelRef.current) {
+-        const rect = rightPanelRef.current.getBoundingClientRect()
+-        const newChartH = Math.max(180, e.clientY - rect.top - 80) // 80 = controls bar approx
+-        setChartHeight(newChartH)
+-      }
+-    }
+-
+-    const handleMouseUp = () => {
+-      if (isResizingH.current || isResizingV.current) {
+-        isResizingH.current = false
+-        isResizingV.current = false
+-        document.body.style.cursor = ''
+-        document.body.style.userSelect = ''
+-      }
+-    }
+-
+-    document.addEventListener('mousemove', handleMouseMove)
+-    document.addEventListener('mouseup', handleMouseUp)
+-    return () => {
+-      document.removeEventListener('mousemove', handleMouseMove)
+-      document.removeEventListener('mouseup', handleMouseUp)
+-    }
+-  }, [])
+-
+   // ═══ 数据集操作 ═══
+   const handleAddDataset = useCallback(() => {
+     const newDs = createEmptyDataset(`数据集 ${datasets.length + 1}`)
+@@ -202,33 +208,31 @@ export default function App() {
+       if (datasets.length <= 1) return
+       setDatasets((prev) => {
+         const next = prev.filter((d) => d.id !== id)
+-        if (activeDatasetId === id) {
+-          setActiveDatasetId(next[0]?.id ?? '')
+-        }
++        if (activeDatasetId === id) setActiveDatasetId(next[0]?.id ?? '')
+         return next
+       })
+     },
+-    [datasets.length, activeDatasetId]
++    [datasets.length, activeDatasetId],
+   )
+ 
+   const handleMonthChange = useCallback(
+-    (datasetIdx: number, monthIdx: number, field: 'temp' | 'precip', value: number | null) => {
++    (
++      datasetIdx: number,
++      monthIdx: number,
++      field: 'temp' | 'precip',
++      value: number | null,
++    ) => {
+       setDatasets((prev) =>
+         prev.map((ds, i) => {
+           if (i !== datasetIdx) return ds
+           const newMonths = [...ds.months]
+           newMonths[monthIdx] = { ...newMonths[monthIdx], [field]: value }
+-          // 重新计算气候类型
+           const cr = classifyClimate(newMonths)
+-          return {
+-            ...ds,
+-            months: newMonths,
+-            climateType: cr?.nameZh ?? null,
+-          }
+-        })
++          return { ...ds, months: newMonths, climateType: cr?.nameZh ?? null }
++        }),
+       )
+     },
+-    []
++    [],
+   )
+ 
+   const handleClearDataset = useCallback((datasetIdx: number) => {
+@@ -238,24 +242,42 @@ export default function App() {
+         return {
+           ...ds,
+           climateType: null,
+-          months: Array.from({ length: 12 }, () => ({ temp: null, precip: null })),
++          months: Array.from({ length: 12 }, () => ({
++            temp: null,
++            precip: null,
++          })),
+         }
+-      })
++      }),
+     )
+   }, [])
+ 
+-  /** 生成报告 */
+   const handleGenerateReport = useCallback(() => {
+-    // 重新计算所有数据集的气候类型
+     setDatasets((prev) =>
+       prev.map((ds) => {
+         const cr = classifyClimate(ds.months)
+         return { ...ds, climateType: cr?.nameZh ?? null }
+-      })
++      }),
+     )
+     setReportGenerated(true)
+   }, [])
+ 
++  /** 触发文件选择器 */
++  const triggerFileImport = useCallback(() => {
++    const input = document.createElement('input')
++    input.type = 'file'
++    input.accept = '.csv,.json'
++    input.multiple = true
++    input.onchange = (e) => {
++      const fileList = (e.target as HTMLInputElement).files
++      if (!fileList) return
++      importFiles(fileList, (ds) => {
++        setDatasets((prev) => [...prev, ds])
++        setActiveDatasetId(ds.id)
++      })
++    }
++    input.click()
++  }, [])
++
+   // ═══ 全屏拖放文件导入 ═══
+   useEffect(() => {
+     const handleDragEnter = (e: DragEvent) => {
+@@ -271,48 +293,15 @@ export default function App() {
+         setIsDragOver(false)
+       }
+     }
+-    const handleDragOver = (e: DragEvent) => {
+-      e.preventDefault()
+-    }
++    const handleDragOver = (e: DragEvent) => e.preventDefault()
+     const handleDrop = (e: DragEvent) => {
+       e.preventDefault()
+       dragCounter.current = 0
+       setIsDragOver(false)
+-
+-      const files = e.dataTransfer?.files
+-      if (!files || files.length === 0) return
+-
+-      Array.from(files).forEach((file) => {
+-        const reader = new FileReader()
+-        reader.onload = (ev) => {
+-          const text = ev.target?.result as string
+-          if (!text) return
+-
+-          let months: MonthlyData[] | null = null
+-
+-          if (file.name.endsWith('.json')) {
+-            months = parseJSON(text)
+-          } else if (file.name.endsWith('.csv')) {
+-            months = parseCSV(text)
+-          }
+-
+-          if (months) {
+-            const name = file.name.replace(/\.(csv|json)$/i, '')
+-            const newDs: Dataset = {
+-              id: uid(),
+-              name,
+-              climateType: null,
+-              months,
+-            }
+-            // 导入后重新计算气候类型
+-            const cr = classifyClimate(months)
+-            newDs.climateType = cr?.nameZh ?? null
+-
+-            setDatasets((prev) => [...prev, newDs])
+-            setActiveDatasetId(newDs.id)
+-          }
+-        }
+-        reader.readAsText(file)
++      if (!e.dataTransfer?.files?.length) return
++      importFiles(e.dataTransfer.files, (ds) => {
++        setDatasets((prev) => [...prev, ds])
++        setActiveDatasetId(ds.id)
+       })
+     }
+ 
+@@ -329,13 +318,12 @@ export default function App() {
+     }
+   }, [])
+ 
+-  // ═══ 全屏图表 ═══
++  // ═══ 全屏 ═══
+   const fullscreenDataset = useMemo(
+     () => datasets.find((d) => d.id === fullscreenChartId),
+-    [datasets, fullscreenChartId]
++    [datasets, fullscreenChartId],
+   )
+ 
+-  // Escape 关闭全屏
+   useEffect(() => {
+     const handleKeyDown = (e: KeyboardEvent) => {
+       if (e.key === 'Escape') {
+@@ -350,7 +338,6 @@ export default function App() {
+   return (
+     <>
+       {/* ═══ 全屏拖放导入遮罩 ═══ */}
+-
+       {isDragOver && (
+         <Portal>
+           <div className="drop-overlay">
+@@ -375,114 +362,79 @@ export default function App() {
+         onSave={setSettings}
+       />
+ 
+-      {/* ═══ 应用主体 ═══ */}
+-      <div className="app-shell">
++      {/* ═══ 应用主体 — SplitGroup 嵌套布局 ═══ */}
++      <SplitGroup
++        direction="horizontal"
++        style={{ height: '100vh' }}
++        className="app-shell"
++      >
+         {/* 左侧面板 — 数据输入 */}
+-        <div className="left-panel" style={{ width: leftWidth }}>
+-          <div className="resize-handle-h" onMouseDown={handleHMouseDown} />
+-          <div className="left-panel-inner">
+-            <DataInputPanel
+-              datasets={datasets}
+-              activeDatasetId={activeDatasetId}
+-              onChangeDataset={setActiveDatasetId}
+-              onAddDataset={handleAddDataset}
+-              onDeleteDataset={handleDeleteDataset}
+-              onMonthChange={handleMonthChange}
+-              onClearDataset={handleClearDataset}
+-              onImportClick={() => {
+-                // 触发文件选择
+-                const input = document.createElement('input')
+-                input.type = 'file'
+-                input.accept = '.csv,.json'
+-                input.multiple = true
+-                input.onchange = (e) => {
+-                  const files = (e.target as HTMLInputElement).files
+-                  if (!files) return
+-                  Array.from(files).forEach((file) => {
+-                    const reader = new FileReader()
+-                    reader.onload = (ev) => {
+-                      const text = ev.target?.result as string
+-                      if (!text) return
+-
+-                      let months: MonthlyData[] | null = null
+-                      if (file.name.endsWith('.json')) {
+-                        months = parseJSON(text)
+-                      } else if (file.name.endsWith('.csv')) {
+-                        months = parseCSV(text)
+-                      }
+-
+-                      if (months) {
+-                        const name = file.name.replace(/\.(csv|json)$/i, '')
+-                        const newDs: Dataset = {
+-                          id: uid(),
+-                          name,
+-                          climateType: null,
+-                          months,
+-                        }
+-                        const cr = classifyClimate(months)
+-                        newDs.climateType = cr?.nameZh ?? null
+-                        setDatasets((prev) => [...prev, newDs])
+-                        setActiveDatasetId(newDs.id)
+-                      }
+-                    }
+-                    reader.readAsText(file)
+-                  })
+-                }
+-                input.click()
+-              }}
+-            />
+-          </div>
+-        </div>
++        <SplitPane
++          defaultSize="420px"
++          min="280px"
++          max="600px"
++        >
++          <DataInputPanel
++            datasets={datasets}
++            activeDatasetId={activeDatasetId}
++            onChangeDataset={setActiveDatasetId}
++            onAddDataset={handleAddDataset}
++            onDeleteDataset={handleDeleteDataset}
++            onMonthChange={handleMonthChange}
++            onClearDataset={handleClearDataset}
++            onImportClick={triggerFileImport}
++          />
++        </SplitPane>
+ 
+         {/* 右侧面板 — 图表 + 报告 */}
+-        <div className="right-panel" ref={rightPanelRef}>
+-          {/* 控件栏 */}
+-          <ControlsBar
+-            viewMode={viewMode}
+-            chartWidth={chartWidth}
+-            onChangeMode={setViewMode}
+-            onChangeWidth={setChartWidth}
+-            onGenerateReport={handleGenerateReport}
+-            onOpenSettings={() => setShowSettings(true)}
+-          />
++        <SplitPane>
++          <div className="right-panel">
++            {/* 控件栏 */}
++            <ControlsBar
++              viewMode={viewMode}
++              chartWidth={chartWidth}
++              onChangeMode={setViewMode}
++              onChangeWidth={setChartWidth}
++              onGenerateReport={handleGenerateReport}
++              onOpenSettings={() => setShowSettings(true)}
++            />
+ 
+-          {/* 图表区域 — 可垂直调整大小 */}
+-          <div
+-            className="chart-area-wrapper"
+-            style={{
+-              height: chartHeight ? `${chartHeight}px` : undefined,
+-              flex: chartHeight ? '0 0 auto' : 1,
+-            }}
+-          >
+-            <div className="chart-area-container">
+-              <ChartArea
+-                datasets={datasets}
+-                viewMode={viewMode}
+-                chartWidth={chartWidth}
+-                onExpandChart={setFullscreenChartId}
+-              />
+-            </div>
+-            <div className="resize-handle-v" onMouseDown={handleVMouseDown} />
+-          </div>
++            {/* 图表 + 报告 — 垂直分割嵌套 */}
++            <SplitGroup
++              direction="vertical"
++              style={{ flex: 1, overflow: 'hidden' }}
++            >
++              <SplitPane>
++                <ChartArea
++                  datasets={datasets}
++                  viewMode={viewMode}
++                  chartWidth={chartWidth}
++                  onExpandChart={setFullscreenChartId}
++                />
++              </SplitPane>
+ 
+-          {/* 报告区域 */}
+-          <ReportArea
+-            datasets={reportGenerated ? datasets : []}
+-            onExpandReport={() => setFullscreenReport(true)}
+-          />
+-        </div>
+-      </div>
++              <SplitPane
++                defaultSize="280px"
++                min="180px"
++              >
++                <ReportArea
++                  datasets={reportGenerated ? datasets : []}
++                  onExpandReport={() => setFullscreenReport(true)}
++                />
++              </SplitPane>
++            </SplitGroup>
++          </div>
++        </SplitPane>
++      </SplitGroup>
+ 
+       {/* ═══ 全屏图表 ═══ */}
+       {fullscreenChartId && fullscreenDataset && (
+         <Portal>
+           <div className="fs-overlay">
+             <div className="fs-overlay-toolbar">
+-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+-                <span style={{ fontSize: 15, fontWeight: 600 }}>
+-                  {fullscreenDataset.name} — 气温与降水量图表
+-                </span>
+-              </div>
++              <span style={{ fontSize: 15, fontWeight: 600 }}>
++                {fullscreenDataset.name} — 气温与降水量图表
++              </span>
+               <div
+                 onClick={() => setFullscreenChartId(null)}
+                 style={{
+@@ -497,7 +449,11 @@ export default function App() {
+             </div>
+             <div
+               className="fs-overlay-body"
+-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
++              style={{
++                display: 'flex',
++                alignItems: 'center',
++                justifyContent: 'center',
++              }}
+             >
+               <div
+                 style={{
+@@ -509,7 +465,10 @@ export default function App() {
+                   padding: 24,
+                 }}
+               >
+-                <EChartInstance datasets={[fullscreenDataset]} isOverlay={false} />
++                <EChartInstance
++                  datasets={[fullscreenDataset]}
++                  isOverlay={false}
++                />
+               </div>
+             </div>
+           </div>
+@@ -521,11 +480,9 @@ export default function App() {
+         <Portal>
+           <div className="fs-overlay">
+             <div className="fs-overlay-toolbar">
+-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+-                <span style={{ fontSize: 15, fontWeight: 600 }}>
+-                  气候分析报告 — 全屏展示
+-                </span>
+-              </div>
++              <span style={{ fontSize: 15, fontWeight: 600 }}>
++                气候分析报告 — 全屏展示
++              </span>
+               <div
+                 onClick={() => setFullscreenReport(false)}
+                 style={{
+diff --git a/src/components/DataInputPanel.tsx b/src/components/DataInputPanel.tsx
+index e029758..e397bce 100644
+--- a/src/components/DataInputPanel.tsx
++++ b/src/components/DataInputPanel.tsx
+@@ -1,4 +1,3 @@
+-import { useMemo } from 'react'
+ import {
+   Card,
+   Tabs,
+@@ -8,23 +7,17 @@ import {
+ } from '@arco-design/web-react'
+ import { IconUpload, IconDelete } from '@arco-design/web-react/icon'
+ import type { Dataset } from '../types'
+-import { classifyClimate, computeStats } from '../utils/climate'
++import { classifyClimate } from '../utils/climate'
+ import { getDatasetColor } from '../types'
+ 
+ interface Props {
+   datasets: Dataset[]
+   activeDatasetId: string
+-  /** 切换当前编辑的数据集 */
+   onChangeDataset: (id: string) => void
+-  /** 新增数据集 */
+   onAddDataset: () => void
+-  /** 删除数据集 */
+   onDeleteDataset: (id: string) => void
+-  /** 更新某月的数值 */
+   onMonthChange: (datasetIdx: number, monthIdx: number, field: 'temp' | 'precip', value: number | null) => void
+-  /** 清空当前数据集数据 */
+   onClearDataset: (datasetIdx: number) => void
+-  /** 点击导入按钮 */
+   onImportClick: () => void
+ }
+ 
+@@ -33,6 +26,45 @@ const MONTH_LABELS = [
+   '7月', '8月', '9月', '10月', '11月', '12月',
+ ]
+ 
++/** 数据集 Tab 标题：Tag（气候类型）+ 名称 */
++function DatasetTabTitle({ ds, index }: { ds: Dataset; index: number }) {
++  const cr = classifyClimate(ds.months)
++  const color = getDatasetColor(index)
++
++  return (
++    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
++      {cr ? (
++        <Tag
++          size="small"
++          color={
++            color.name === 'arcoblue' ? 'arcoblue'
++            : color.name === 'green' ? 'green'
++            : color.name === 'orange' ? 'orange'
++            : color.name === 'purple' ? 'purple'
++            : color.name === 'cyan' ? 'cyan'
++            : color.name === 'red' ? 'red'
++            : 'arcoblue'
++          }
++        >
++          {cr.nameZh}
++        </Tag>
++      ) : (
++        <Tag
++          size="small"
++          style={{
++            background: '#F2F3F5',
++            color: '#86909C',
++            border: '1px dashed #E5E6EB',
++          }}
++        >
++          待判断
++        </Tag>
++      )}
++      {ds.name}
++    </span>
++  )
++}
++
+ export default function DataInputPanel({
+   datasets,
+   activeDatasetId,
+@@ -46,18 +78,6 @@ export default function DataInputPanel({
+   const activeIndex = datasets.findIndex((d) => d.id === activeDatasetId)
+   const activeDataset = datasets[activeIndex]
+ 
+-  // 推断当前数据集气候类型
+-  const climateResult = useMemo(() => {
+-    if (!activeDataset) return null
+-    return classifyClimate(activeDataset.months)
+-  }, [activeDataset?.months])
+-
+-  // 统计当月完整度
+-  const { completeMonths } = useMemo(() => {
+-    if (!activeDataset) return { completeMonths: 0 }
+-    return computeStats(activeDataset.months)
+-  }, [activeDataset?.months])
+-
+   /** 处理输入变更 */
+   const handleInputChange = (monthIdx: number, field: 'temp' | 'precip') => (val: unknown) => {
+     const numVal = typeof val === 'number' ? val : null
+@@ -71,13 +91,9 @@ export default function DataInputPanel({
+       hoverable={false}
+       style={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 0 }}
+       bodyStyle={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}
+-      headerStyle={{ padding: '12px 16px' }}
++      headerStyle={{ flexShrink: 0, padding: '12px 16px' }}
+       extra={
+-        <Button
+-          icon={<IconUpload />}
+-          size="small"
+-          onClick={onImportClick}
+-        >
++        <Button icon={<IconUpload />} size="small" onClick={onImportClick}>
+           导入文件
+         </Button>
+       }
+@@ -88,13 +104,13 @@ export default function DataInputPanel({
+           status="danger"
+           icon={<IconDelete />}
+           onClick={() => onClearDataset(activeIndex)}
+-          disabled={activeDataset?.months.every(m => m.temp === null && m.precip === null)}
++          disabled={activeDataset?.months.every((m) => m.temp === null && m.precip === null)}
+         >
+           清空数据
+         </Button>,
+       ]}
+     >
+-      {/* 数据集 Tabs — card-gutter 可增删 */}
++      {/* 数据集 Tabs — card-gutter · editable · TabPane.title = Tag + 名称 */}
+       <Tabs
+         type="card-gutter"
+         editable
+@@ -106,31 +122,13 @@ export default function DataInputPanel({
+         }}
+         overflow="scroll"
+         style={{ flexShrink: 0 }}
+-        renderTabTitle={(title, info) => {
+-          const ds = datasets.find((d) => d.id === info.key)
+-          if (!ds) return title
+-          const color = getDatasetColor(datasets.indexOf(ds))
+-          const cr = classifyClimate(ds.months)
+-          return (
+-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+-              <Tag
+-                color={cr ? (color.name === 'arcoblue' ? 'arcoblue' : color.name as any) : undefined}
+-                style={
+-                  cr
+-                    ? { background: color.bg, color: color.hex, borderColor: `${color.hex}40`, fontSize: 11 }
+-                    : { background: '#F2F3F5', color: '#86909C', border: '1px dashed #E5E6EB', fontSize: 11 }
+-                }
+-                size="small"
+-              >
+-                {cr ? cr.nameZh : '待判断'}
+-              </Tag>
+-              {title}
+-            </span>
+-          )
+-        }}
+       >
+-        {datasets.map((ds) => (
+-          <Tabs.TabPane key={ds.id} title={ds.name} closable={datasets.length > 1}>
++        {datasets.map((ds, i) => (
++          <Tabs.TabPane
++            key={ds.id}
++            title={<DatasetTabTitle ds={ds} index={i} />}
++            closable={datasets.length > 1}
++          >
+             {/* 输入网格：12 行 × 2 列 */}
+             <div style={{ padding: '6px 16px 10px', overflow: 'auto', flex: 1 }}>
+               <div
+@@ -143,10 +141,24 @@ export default function DataInputPanel({
+               >
+                 {/* 表头 */}
+                 <div />
+-                <div style={{ fontSize: 11, color: 'var(--color-text-3)', textAlign: 'center', fontWeight: 500 }}>
++                <div
++                  style={{
++                    fontSize: 11,
++                    color: 'var(--color-text-3)',
++                    textAlign: 'center',
++                    fontWeight: 500,
++                  }}
++                >
+                   气温 °C
+                 </div>
+-                <div style={{ fontSize: 11, color: 'var(--color-text-3)', textAlign: 'center', fontWeight: 500 }}>
++                <div
++                  style={{
++                    fontSize: 11,
++                    color: 'var(--color-text-3)',
++                    textAlign: 'center',
++                    fontWeight: 500,
++                  }}
++                >
+                   降水量 mm
+                 </div>
+ 
+@@ -155,7 +167,12 @@ export default function DataInputPanel({
+                   <>
+                     <div
+                       key={`label-${i}`}
+-                      style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, color: 'var(--color-text-2)' }}
++                      style={{
++                        textAlign: 'center',
++                        fontSize: 12,
++                        fontWeight: 600,
++                        color: 'var(--color-text-2)',
++                      }}
+                     >
+                       {MONTH_LABELS[i]}
+                     </div>
+@@ -194,23 +211,6 @@ export default function DataInputPanel({
+           </Tabs.TabPane>
+         ))}
+       </Tabs>
+-
+-      {/* 底部状态提示 */}
+-      <div
+-        style={{
+-          padding: '6px 16px',
+-          borderTop: '1px solid var(--color-fill-3)',
+-          fontSize: 11,
+-          color: completeMonths >= 12 ? 'var(--color-success-6)' : 'var(--color-text-3)',
+-          flexShrink: 0,
+-        }}
+-      >
+-        {completeMonths >= 12
+-          ? climateResult
+-            ? `✅ 数据完整 — 推断气候类型：${climateResult.nameZh} (${climateResult.koppenCode})`
+-            : '✅ 数据完整 — 无法匹配气候类型'
+-          : `📝 已填写 ${completeMonths}/12 个月 — 需要完整数据才能判断气候类型`}
+-      </div>
+     </Card>
+   )
+ }
+diff --git a/src/components/ReportArea.tsx b/src/components/ReportArea.tsx
+index ad56fb9..6f0f460 100644
+--- a/src/components/ReportArea.tsx
++++ b/src/components/ReportArea.tsx
+@@ -7,7 +7,10 @@ import {
+   Alert,
+   Descriptions,
+   Button,
++  Empty,
++  Table,
+ } from '@arco-design/web-react'
++import type { TableColumnProps } from '@arco-design/web-react'
+ import { IconExpand } from '@arco-design/web-react/icon'
+ import type { Dataset, DatasetStats } from '../types'
+ import { getDatasetColor } from '../types'
+@@ -216,6 +219,96 @@ function generateVegetationDescription(
+   return vegetationMap[cr.type] || `该气候类型的植被分布暂无详细资料。`
+ }
+ 
++/** 多数据集对比表格 — 使用 Arco Table */
++function ComparisonTable({
++  datasets,
++  allDatasets,
++}: {
++  datasets: Dataset[]
++  allDatasets: Dataset[]
++}) {
++  const metrics = ['年均温', '年降水量', '最热月', '最冷月', '气候类型'] as const
++
++  // 构建动态列
++  const columns: TableColumnProps<Record<string, string | number>>[] = [
++    {
++      title: '指标',
++      dataIndex: 'metric',
++      width: 100,
++      fixed: 'left',
++    },
++    ...datasets.map((ds) => ({
++      title: ds.name,
++      dataIndex: ds.id,
++      width: 140,
++      align: 'center' as const,
++      render: (value: string) => {
++        // 气候类型列使用 Tag 渲染
++        if (typeof value === 'string' && datasets.some((d) => d.climateType === value || classifyClimate(d.months)?.nameZh === value)) {
++          const idx = allDatasets.indexOf(ds)
++          const cr = classifyClimate(ds.months)
++          const color = getDatasetColor(idx)
++          return cr ? (
++            <Tag
++              size="small"
++              style={{ background: color.bg, color: color.hex, borderColor: `${color.hex}40` }}
++            >
++              {cr.nameZh}
++            </Tag>
++          ) : (
++            <span style={{ color: 'var(--color-text-4)' }}>待判断</span>
++          )
++        }
++        return value || '—'
++      },
++    })),
++  ]
++
++  // 构建数据行
++  const data = metrics.map((metric) => {
++    const row: Record<string, string | number> = { metric, key: metric }
++    datasets.forEach((ds) => {
++      const stats = computeStats(ds.months)
++      const cr = classifyClimate(ds.months)
++
++      switch (metric) {
++        case '年均温':
++          row[ds.id] = stats.annualMeanTemp != null ? `${stats.annualMeanTemp.toFixed(1)}°C` : '—'
++          break
++        case '年降水量':
++          row[ds.id] = stats.annualTotalPrecip != null ? `${stats.annualTotalPrecip.toLocaleString()}mm` : '—'
++          break
++        case '最热月':
++          row[ds.id] = stats.hottestMonth
++            ? `${MONTH_NAMES[stats.hottestMonth.month]} ${stats.hottestMonth.temp.toFixed(1)}°C`
++            : '—'
++          break
++        case '最冷月':
++          row[ds.id] = stats.coldestMonth
++            ? `${MONTH_NAMES[stats.coldestMonth.month]} ${stats.coldestMonth.temp.toFixed(1)}°C`
++            : '—'
++          break
++        case '气候类型':
++          row[ds.id] = cr ? cr.nameZh : '待判断'
++          break
++      }
++    })
++    return row
++  })
++
++  return (
++    <Table
++      columns={columns}
++      data={data}
++      border
++      size="small"
++      pagination={false}
++      scroll={{ x: 'max-content' }}
++      rowKey="metric"
++    />
++  )
++}
++
+ export default function ReportArea({ datasets, onExpandReport }: Props) {
+   const completeDatasets = useMemo(
+     () =>
+@@ -246,23 +339,16 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
+       {/* 文档内容 */}
+       <div className="report-doc">
+         {!hasData ? (
+-          <div
+-            style={{
+-              textAlign: 'center',
+-              padding: 48,
+-              color: 'var(--color-text-4)',
+-            }}
+-          >
+-            <div style={{ fontSize: 32, marginBottom: 12 }}>📊</div>
+-            <div style={{ fontSize: 14, marginBottom: 6 }}>
+-              暂无分析报告
+-            </div>
+-            <div style={{ fontSize: 12 }}>
+-              请在左侧输入完整的气温与降水量数据（12 个月），
+-              <br />
+-              然后点击「生成分析报告」
+-            </div>
+-          </div>
++          <Empty
++            description={
++              <span>
++                暂无分析报告
++                <br />
++                请在左侧输入完整的气温与降水量数据（12 个月），然后点击「生成分析报告」
++              </span>
++            }
++            style={{ padding: 64 }}
++          />
+         ) : (
+           <>
+             {/* 每个数据集的统计与判断 */}
+@@ -276,101 +362,11 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
+             {/* 多数据集对比表格 */}
+             {completeDatasets.length > 1 && (
+               <div className="doc-section">
+-                <Card
+-                  bordered
+-                  size="small"
+-                  title="多数据集对比"
+-                >
+-                  <div style={{ overflow: 'auto' }}>
+-                    <table
+-                      style={{
+-                        width: '100%',
+-                        borderCollapse: 'collapse',
+-                        fontSize: 12,
+-                      }}
+-                    >
+-                      <thead>
+-                        <tr style={{ background: 'var(--color-fill-2)' }}>
+-                          <th style={{ padding: '8px 12px', textAlign: 'left', borderBottom: '1px solid var(--color-fill-3)' }}>
+-                            指标
+-                          </th>
+-                          {completeDatasets.map((ds) => (
+-                            <th
+-                              key={ds.id}
+-                              style={{ padding: '8px 12px', textAlign: 'center', borderBottom: '1px solid var(--color-fill-3)' }}
+-                            >
+-                              {ds.name}
+-                            </th>
+-                          ))}
+-                        </tr>
+-                      </thead>
+-                      <tbody>
+-                        {(['年均温', '年降水量', '最热月', '最冷月', '气候类型'] as const).map((metric) => (
+-                          <tr key={metric}>
+-                            <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--color-fill-3)', fontWeight: 500 }}>
+-                              {metric}
+-                            </td>
+-                            {completeDatasets.map((ds) => {
+-                              const stats = computeStats(ds.months)
+-                              const cr = classifyClimate(ds.months)
+-                              const color = getDatasetColor(datasets.indexOf(ds))
+-
+-                              let value: string
+-                              switch (metric) {
+-                                case '年均温':
+-                                  value = stats.annualMeanTemp != null ? `${stats.annualMeanTemp.toFixed(1)}°C` : '—'
+-                                  break
+-                                case '年降水量':
+-                                  value = stats.annualTotalPrecip != null ? `${stats.annualTotalPrecip.toLocaleString()}mm` : '—'
+-                                  break
+-                                case '最热月':
+-                                  value = stats.hottestMonth
+-                                    ? `${MONTH_NAMES[stats.hottestMonth.month]} ${stats.hottestMonth.temp.toFixed(1)}°C`
+-                                    : '—'
+-                                  break
+-                                case '最冷月':
+-                                  value = stats.coldestMonth
+-                                    ? `${MONTH_NAMES[stats.coldestMonth.month]} ${stats.coldestMonth.temp.toFixed(1)}°C`
+-                                    : '—'
+-                                  break
+-                                case '气候类型':
+-                                  value = cr ? cr.nameZh : '待判断'
+-                                  break
+-                                default:
+-                                  value = '—'
+-                              }
+-
+-                              return (
+-                                <td
+-                                  key={ds.id}
+-                                  style={{
+-                                    padding: '8px 12px',
+-                                    textAlign: 'center',
+-                                    borderBottom: '1px solid var(--color-fill-3)',
+-                                  }}
+-                                >
+-                                  {metric === '气候类型' && cr ? (
+-                                    <Tag
+-                                      size="small"
+-                                      style={{
+-                                        background: color.bg,
+-                                        color: color.hex,
+-                                        borderColor: `${color.hex}40`,
+-                                      }}
+-                                    >
+-                                      {value}
+-                                    </Tag>
+-                                  ) : (
+-                                    value
+-                                  )}
+-                                </td>
+-                              )
+-                            })}
+-                          </tr>
+-                        ))}
+-                      </tbody>
+-                    </table>
+-                  </div>
++                <Card bordered size="small" title="多数据集对比">
++                  <ComparisonTable
++                    datasets={completeDatasets}
++                    allDatasets={datasets}
++                  />
+                 </Card>
+               </div>
+             )}

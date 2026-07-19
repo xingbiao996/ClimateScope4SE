@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Modal, Form, Input, Button, Message, Descriptions } from '@arco-design/web-react'
+import { Modal, Form, Input, Button, Message, Descriptions, Divider } from '@arco-design/web-react'
 import type { LLMSettings } from '../types'
 
 interface Props {
@@ -30,8 +30,9 @@ export default function SettingsModal({
     if (!values) return
 
     setTesting(true)
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 15000)
     try {
-      // 简单测试：尝试 fetch API 地址
       const resp = await fetch(values.apiUrl, {
         method: 'POST',
         headers: {
@@ -43,6 +44,7 @@ export default function SettingsModal({
           messages: [{ role: 'user', content: 'Hello' }],
           max_tokens: 5,
         }),
+        signal: controller.signal,
       })
 
       if (resp.ok) {
@@ -52,8 +54,13 @@ export default function SettingsModal({
         Message.error(`连接失败：HTTP ${resp.status}${text ? ` — ${text.slice(0, 100)}` : ''}`)
       }
     } catch (err: any) {
-      Message.error(`连接失败：${err.message || '网络错误'}`)
+      if (err.name === 'AbortError') {
+        Message.error('连接超时（15 秒）—— 请检查 API 地址是否正确')
+      } else {
+        Message.error(`连接失败：${err.message || '网络错误'}`)
+      }
     } finally {
+      clearTimeout(timeoutId)
       setTesting(false)
     }
   }
@@ -74,13 +81,11 @@ export default function SettingsModal({
       onCancel={onClose}
       maskClosable
       footer={null}
-      style={{ width: 480 }}
     >
       <Form
         form={form}
         layout="vertical"
         initialValues={settings}
-        style={{ marginTop: 8 }}
       >
         <Form.Item
           field="apiUrl"
@@ -110,7 +115,7 @@ export default function SettingsModal({
         </Form.Item>
       </Form>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+      <div className="settings-modal-footer">
         <Button onClick={handleTestConnection} loading={testing}>
           测试连接
         </Button>
@@ -119,19 +124,19 @@ export default function SettingsModal({
         </Button>
       </div>
 
-      <div style={{ marginTop: 20, borderTop: '1px solid var(--color-fill-3)', paddingTop: 16 }}>
-        <Descriptions
-          border={false}
-          size="small"
-          column={2}
-          data={[
-            { label: '产品', value: 'ClimateScope4SE' },
-            { label: '版本', value: '0.1.0' },
-            { label: '框架', value: 'React + Arco Design' },
-            { label: '许可证', value: 'MIT' },
-          ]}
-        />
-      </div>
+      <Divider />
+
+      <Descriptions
+        border={false}
+        size="small"
+        column={2}
+        data={[
+          { label: '产品', value: 'ClimateScope4SE' },
+          { label: '版本', value: '0.1.0' },
+          { label: '框架', value: 'React + Arco Design' },
+          { label: '许可证', value: 'MIT' },
+        ]}
+      />
     </Modal>
   )
 }

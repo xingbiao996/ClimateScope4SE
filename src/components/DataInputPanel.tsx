@@ -5,6 +5,9 @@ import {
   Button,
   InputNumber,
   Tag,
+  Grid,
+  Space,
+  Typography,
 } from '@arco-design/web-react'
 import { IconUpload, IconDelete } from '@arco-design/web-react/icon'
 import type { Dataset } from '../types'
@@ -27,6 +30,9 @@ interface Props {
   /** 点击导入按钮 */
   onImportClick: () => void
 }
+
+const { Row, Col } = Grid
+const { Text } = Typography
 
 const MONTH_LABELS = [
   '1月', '2月', '3月', '4月', '5月', '6月',
@@ -60,7 +66,7 @@ export default function DataInputPanel({
 
   /** 处理输入变更 */
   const handleInputChange = (monthIdx: number, field: 'temp' | 'precip') => (val: unknown) => {
-    const numVal = typeof val === 'number' ? val : null
+    const numVal = (typeof val === 'number' && !isNaN(val)) ? val : null
     onMonthChange(activeIndex, monthIdx, field, numVal)
   }
 
@@ -69,9 +75,7 @@ export default function DataInputPanel({
       title="气温和降水量逐月份数据集"
       bordered={false}
       hoverable={false}
-      style={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 0 }}
-      bodyStyle={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: 0 }}
-      headerStyle={{ padding: '12px 16px' }}
+      className="input-panel-card"
       extra={
         <Button
           icon={<IconUpload />}
@@ -82,6 +86,16 @@ export default function DataInputPanel({
         </Button>
       }
       actions={[
+        <Text
+          key="status"
+          type={completeMonths >= 12 ? 'success' : 'secondary'}
+        >
+          {completeMonths >= 12
+            ? climateResult
+              ? `已识别：${climateResult.nameZh} (${climateResult.koppenCode})`
+              : '数据完整 — 无法匹配气候类型'
+            : `已填 ${completeMonths}/12 月`}
+        </Text>,
         <Button
           key="clear"
           type="text"
@@ -105,62 +119,52 @@ export default function DataInputPanel({
           if (datasets.length > 1) onDeleteDataset(key)
         }}
         overflow="scroll"
-        style={{ flexShrink: 0 }}
-        renderTabTitle={(title, info) => {
-          const ds = datasets.find((d) => d.id === info.key)
-          if (!ds) return title
+        className="input-panel-tabs"
+      >
+        {datasets.map((ds) => {
           const color = getDatasetColor(datasets.indexOf(ds))
           const cr = classifyClimate(ds.months)
           return (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Tag
-                color={cr ? (color.name === 'arcoblue' ? 'arcoblue' : color.name as any) : undefined}
-                style={
-                  cr
-                    ? { background: color.bg, color: color.hex, borderColor: `${color.hex}40`, fontSize: 11 }
-                    : { background: '#F2F3F5', color: '#86909C', border: '1px dashed #E5E6EB', fontSize: 11 }
-                }
-                size="small"
-              >
-                {cr ? cr.nameZh : '待判断'}
-              </Tag>
-              {title}
-            </span>
-          )
-        }}
-      >
-        {datasets.map((ds) => (
-          <Tabs.TabPane key={ds.id} title={ds.name} closable={datasets.length > 1}>
+            <Tabs.TabPane
+              key={ds.id}
+              title={
+                <Space size="mini">
+                  <Tag
+                    color={cr ? (color.name as any) : undefined}
+                    size="small"
+                  >
+                    {cr ? cr.nameZh : '待判断'}
+                  </Tag>
+                  <Text>{ds.name}</Text>
+                </Space>
+              }
+              closable={datasets.length > 1}
+            >
             {/* 输入网格：12 行 × 2 列 */}
-            <div style={{ padding: '6px 16px 10px', overflow: 'auto', flex: 1 }}>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '40px 1fr 1fr',
-                  gap: '4px 8px',
-                  alignItems: 'center',
-                }}
-              >
-                {/* 表头 */}
-                <div />
-                <div style={{ fontSize: 11, color: 'var(--color-text-3)', textAlign: 'center', fontWeight: 500 }}>
-                  气温 °C
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-3)', textAlign: 'center', fontWeight: 500 }}>
-                  降水量 mm
-                </div>
+            <div className="input-panel-grid">
+              {/* 表头 */}
+              <Row gutter={[8, 4]} align="center">
+                <Col flex="40px" />
+                <Col flex="auto">
+                  <Text type="secondary" className="input-panel-header">
+                    <strong>气温 °C</strong>
+                  </Text>
+                </Col>
+                <Col flex="auto">
+                  <Text type="secondary" className="input-panel-header">
+                    <strong>降水量 mm</strong>
+                  </Text>
+                </Col>
+              </Row>
 
-                {/* 12 行输入 */}
-                {ds.months.map((m, i) => (
-                  <>
-                    <div
-                      key={`label-${i}`}
-                      style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, color: 'var(--color-text-2)' }}
-                    >
-                      {MONTH_LABELS[i]}
-                    </div>
+              {/* 12 行输入 */}
+              {ds.months.map((m, i) => (
+                <Row key={i} gutter={[8, 4]} align="center">
+                  <Col flex="40px">
+                    <Text className="input-panel-label">{MONTH_LABELS[i]}</Text>
+                  </Col>
+                  <Col flex="auto">
                     <InputNumber
-                      key={`temp-${i}`}
                       value={m.temp ?? undefined}
                       onChange={handleInputChange(i, 'temp')}
                       min={-90}
@@ -169,12 +173,13 @@ export default function DataInputPanel({
                       precision={1}
                       placeholder="气温"
                       size="small"
-                      style={{ width: '100%' }}
+                      className="input-panel-number"
                       suffix="°C"
                       hideControl
                     />
+                  </Col>
+                  <Col flex="auto">
                     <InputNumber
-                      key={`precip-${i}`}
                       value={m.precip ?? undefined}
                       onChange={handleInputChange(i, 'precip')}
                       min={0}
@@ -183,34 +188,18 @@ export default function DataInputPanel({
                       precision={0}
                       placeholder="降水量"
                       size="small"
-                      style={{ width: '100%' }}
+                      className="input-panel-number"
                       suffix="mm"
                       hideControl
                     />
-                  </>
-                ))}
-              </div>
+                  </Col>
+                </Row>
+              ))}
             </div>
           </Tabs.TabPane>
-        ))}
+        )
+      })}
       </Tabs>
-
-      {/* 底部状态提示 */}
-      <div
-        style={{
-          padding: '6px 16px',
-          borderTop: '1px solid var(--color-fill-3)',
-          fontSize: 11,
-          color: completeMonths >= 12 ? 'var(--color-success-6)' : 'var(--color-text-3)',
-          flexShrink: 0,
-        }}
-      >
-        {completeMonths >= 12
-          ? climateResult
-            ? `✅ 数据完整 — 推断气候类型：${climateResult.nameZh} (${climateResult.koppenCode})`
-            : '✅ 数据完整 — 无法匹配气候类型'
-          : `📝 已填写 ${completeMonths}/12 个月 — 需要完整数据才能判断气候类型`}
-      </div>
     </Card>
   )
 }

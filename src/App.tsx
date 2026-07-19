@@ -1,8 +1,10 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import { Portal } from '@arco-design/web-react'
-import { IconUpload } from '@arco-design/web-react/icon'
+import { Portal, Button, Typography, ResizeBox, Card } from '@arco-design/web-react'
+import { IconUpload, IconClose } from '@arco-design/web-react/icon'
 import type { Dataset, ViewMode, LLMSettings, MonthlyData } from './types'
 import { classifyClimate } from './utils/climate'
+
+const { Title, Text } = Typography
 import DataInputPanel from './components/DataInputPanel'
 import ControlsBar from './components/ControlsBar'
 import ChartArea, { EChartInstance } from './components/ChartArea'
@@ -99,14 +101,59 @@ function parseJSON(text: string): MonthlyData[] | null {
   try {
     const data = JSON.parse(text)
     const arr = Array.isArray(data) ? data : data.months || data.data || []
-
-    return arr.slice(0, 12).map((item: any) => ({
-      temp: typeof item.temp === 'number' ? item.temp : typeof item.temperature === 'number' ? item.temperature : null,
-      precip: typeof item.precip === 'number' ? item.precip : typeof item.precipitation === 'number' ? item.precipitation : null,
+    const months: MonthlyData[] = arr.slice(0, 12).map((item: any) => ({
+      temp: typeof item.temp === 'number' && !isNaN(item.temp) ? item.temp : typeof item.temperature === 'number' && !isNaN(item.temperature) ? item.temperature : null,
+      precip: typeof item.precip === 'number' && !isNaN(item.precip) && item.precip >= 0 ? item.precip : typeof item.precipitation === 'number' && !isNaN(item.precipitation) && item.precipitation >= 0 ? item.precipitation : null,
     }))
+    while (months.length < 12) months.push({ temp: null, precip: null })
+    return months.slice(0, 12)
   } catch {
     return null
   }
+}
+
+/** 从文件内容解析月度数据，返回新 Dataset（不含 id 和 climateType） */
+function parseFileContent(fileName: string, text: string): { name: string; months: MonthlyData[] } | null {
+  let months: MonthlyData[] | null = null
+
+  if (fileName.endsWith('.json')) {
+    months = parseJSON(text)
+  } else if (fileName.endsWith('.csv')) {
+    months = parseCSV(text)
+  }
+
+  if (!months) return null
+
+  return {
+    name: fileName.replace(/\.(csv|json)$/i, ''),
+    months,
+  }
+}
+
+/** 从 File 对象创建 Dataset */
+function createDatasetFromFile(file: File): Promise<Dataset | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string
+      if (!text) { resolve(null); return }
+
+      const parsed = parseFileContent(file.name, text)
+      if (!parsed) { resolve(null); return }
+
+      const newDs: Dataset = {
+        id: uid(),
+        name: parsed.name,
+        climateType: null,
+        months: parsed.months,
+      }
+      const cr = classifyClimate(parsed.months)
+      newDs.climateType = cr?.nameZh ?? null
+      resolve(newDs)
+    }
+    reader.onerror = () => resolve(null)
+    reader.readAsText(file)
+  })
 }
 
 export default function App() {
@@ -137,78 +184,36 @@ export default function App() {
   const [isDragOver, setIsDragOver] = useState(false)
   const dragCounter = useRef(0)
 
-  // ═══ 拖放大小 ═══
-  const [leftWidth, setLeftWidth] = useState(420)
-  const [chartHeight, setChartHeight] = useState<number | null>(null)
-  const isResizingH = useRef(false)
-  const isResizingV = useRef(false)
-  const rightPanelRef = useRef<HTMLDivElement>(null)
+  // 文件选择 input ref
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // 水平 resize
-  const handleHMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault()
-    isResizingH.current = true
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-  }, [])
-
-  // 垂直 resize
-  const handleVMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault()
-    isResizingV.current = true
-    document.body.style.cursor = 'row-resize'
-    document.body.style.userSelect = 'none'
-  }, [])
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (isResizingH.current) {
-        const newWidth = Math.max(280, Math.min(600, e.clientX))
-        setLeftWidth(newWidth)
-      }
-      if (isResizingV.current && rightPanelRef.current) {
-        const rect = rightPanelRef.current.getBoundingClientRect()
-        const newChartH = Math.max(180, e.clientY - rect.top - 80) // 80 = controls bar approx
-        setChartHeight(newChartH)
-      }
-    }
-
-    const handleMouseUp = () => {
-      if (isResizingH.current || isResizingV.current) {
-        isResizingH.current = false
-        isResizingV.current = false
-        document.body.style.cursor = ''
-        document.body.style.userSelect = ''
-      }
-    }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-    }
-  }, [])
+  // ═══ 面板分割大小（ResizeBox.Split 受控） ═══
+  const [leftWidth, setLeftWidth] = useState('420px')
+  const [chartHeight, setChartHeight] = useState(0.6)
 
   // ═══ 数据集操作 ═══
   const handleAddDataset = useCallback(() => {
-    const newDs = createEmptyDataset(`数据集 ${datasets.length + 1}`)
-    setDatasets((prev) => [...prev, newDs])
-    setActiveDatasetId(newDs.id)
-  }, [datasets.length])
+    setDatasets((prev) => {
+      const newDs = createEmptyDataset(`数据集 ${prev.length + 1}`)
+      setActiveDatasetId(newDs.id)
+      return [...prev, newDs]
+    })
+  }, [])
 
   const handleDeleteDataset = useCallback(
     (id: string) => {
-      if (datasets.length <= 1) return
       setDatasets((prev) => {
+        if (prev.length <= 1) return prev
         const next = prev.filter((d) => d.id !== id)
-        if (activeDatasetId === id) {
-          setActiveDatasetId(next[0]?.id ?? '')
-        }
+        // 如果删除的是当前活跃数据集，切换到第一个
+        setActiveDatasetId((current) => {
+          if (current === id) return next[0]?.id ?? ''
+          return current
+        })
         return next
       })
     },
-    [datasets.length, activeDatasetId]
+    []
   )
 
   const handleMonthChange = useCallback(
@@ -242,6 +247,11 @@ export default function App() {
         }
       })
     )
+  }, [])
+
+  /** 触发文件选择对话框 */
+  const handleImportClick = useCallback(() => {
+    fileInputRef.current?.click()
   }, [])
 
   /** 生成报告 */
@@ -282,37 +292,12 @@ export default function App() {
       const files = e.dataTransfer?.files
       if (!files || files.length === 0) return
 
-      Array.from(files).forEach((file) => {
-        const reader = new FileReader()
-        reader.onload = (ev) => {
-          const text = ev.target?.result as string
-          if (!text) return
-
-          let months: MonthlyData[] | null = null
-
-          if (file.name.endsWith('.json')) {
-            months = parseJSON(text)
-          } else if (file.name.endsWith('.csv')) {
-            months = parseCSV(text)
-          }
-
-          if (months) {
-            const name = file.name.replace(/\.(csv|json)$/i, '')
-            const newDs: Dataset = {
-              id: uid(),
-              name,
-              climateType: null,
-              months,
-            }
-            // 导入后重新计算气候类型
-            const cr = classifyClimate(months)
-            newDs.climateType = cr?.nameZh ?? null
-
-            setDatasets((prev) => [...prev, newDs])
-            setActiveDatasetId(newDs.id)
-          }
+      Array.from(files).forEach(async (file) => {
+        const newDs = await createDatasetFromFile(file)
+        if (newDs) {
+          setDatasets((prev) => [...prev, newDs])
+          setActiveDatasetId(newDs.id)
         }
-        reader.readAsText(file)
       })
     }
 
@@ -356,16 +341,40 @@ export default function App() {
           <div className="drop-overlay">
             <div className="drop-overlay-inner">
               <div className="drop-icon">
-                <IconUpload style={{ fontSize: 48 }} />
+                <IconUpload />
               </div>
-              <div className="drop-title">拖放文件到此处导入</div>
-              <div className="drop-desc">
+              <Title heading={4} className="drop-title">
+                拖放文件到此处导入
+              </Title>
+              <Text type="secondary">
                 CSV · JSON — 自动解析气温与降水量数据
-              </div>
+              </Text>
             </div>
           </div>
         </Portal>
       )}
+
+      {/* ═══ 隐藏文件选择 input ═══ */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".csv,.json"
+        multiple
+        className="hidden-file-input"
+        onChange={async (e) => {
+          const files = e.target.files
+          if (!files) return
+          for (const file of Array.from(files)) {
+            const newDs = await createDatasetFromFile(file)
+            if (newDs) {
+              setDatasets((prev) => [...prev, newDs])
+              setActiveDatasetId(newDs.id)
+            }
+          }
+          // 重置 input，允许再次选择同一文件
+          e.target.value = ''
+        }}
+      />
 
       {/* ═══ 设置模态框 ═══ */}
       <SettingsModal
@@ -375,12 +384,17 @@ export default function App() {
         onSave={setSettings}
       />
 
-      {/* ═══ 应用主体 ═══ */}
-      <div className="app-shell">
-        {/* 左侧面板 — 数据输入 */}
-        <div className="left-panel" style={{ width: leftWidth }}>
-          <div className="resize-handle-h" onMouseDown={handleHMouseDown} />
-          <div className="left-panel-inner">
+      {/* ═══ 应用主体 — ResizeBox.Split 面板分割嵌套 ═══ */}
+      <ResizeBox.Split
+        direction="horizontal"
+        size={leftWidth}
+        min="280px"
+        max="600px"
+        onMoving={(_, size) => setLeftWidth(typeof size === 'number' ? `${size}px` : size)}
+        className="app-shell"
+        panes={[
+          /* ── 左面板：数据输入 ── */
+          <div className="left-pane" key="left">
             <DataInputPanel
               datasets={datasets}
               activeDatasetId={activeDatasetId}
@@ -389,128 +403,72 @@ export default function App() {
               onDeleteDataset={handleDeleteDataset}
               onMonthChange={handleMonthChange}
               onClearDataset={handleClearDataset}
-              onImportClick={() => {
-                // 触发文件选择
-                const input = document.createElement('input')
-                input.type = 'file'
-                input.accept = '.csv,.json'
-                input.multiple = true
-                input.onchange = (e) => {
-                  const files = (e.target as HTMLInputElement).files
-                  if (!files) return
-                  Array.from(files).forEach((file) => {
-                    const reader = new FileReader()
-                    reader.onload = (ev) => {
-                      const text = ev.target?.result as string
-                      if (!text) return
-
-                      let months: MonthlyData[] | null = null
-                      if (file.name.endsWith('.json')) {
-                        months = parseJSON(text)
-                      } else if (file.name.endsWith('.csv')) {
-                        months = parseCSV(text)
-                      }
-
-                      if (months) {
-                        const name = file.name.replace(/\.(csv|json)$/i, '')
-                        const newDs: Dataset = {
-                          id: uid(),
-                          name,
-                          climateType: null,
-                          months,
-                        }
-                        const cr = classifyClimate(months)
-                        newDs.climateType = cr?.nameZh ?? null
-                        setDatasets((prev) => [...prev, newDs])
-                        setActiveDatasetId(newDs.id)
-                      }
-                    }
-                    reader.readAsText(file)
-                  })
-                }
-                input.click()
-              }}
+              onImportClick={handleImportClick}
             />
-          </div>
-        </div>
+          </div>,
 
-        {/* 右侧面板 — 图表 + 报告 */}
-        <div className="right-panel" ref={rightPanelRef}>
-          {/* 控件栏 */}
-          <ControlsBar
-            viewMode={viewMode}
-            chartWidth={chartWidth}
-            onChangeMode={setViewMode}
-            onChangeWidth={setChartWidth}
-            onGenerateReport={handleGenerateReport}
-            onOpenSettings={() => setShowSettings(true)}
-          />
+          /* ── 右面板：图表 + 报告 ── */
+          <div className="right-pane" key="right">
+            <ControlsBar
+              viewMode={viewMode}
+              chartWidth={chartWidth}
+              onChangeMode={setViewMode}
+              onChangeWidth={setChartWidth}
+              onGenerateReport={handleGenerateReport}
+              onOpenSettings={() => setShowSettings(true)}
+            />
 
-          {/* 图表区域 — 可垂直调整大小 */}
-          <div
-            className="chart-area-wrapper"
-            style={{
-              height: chartHeight ? `${chartHeight}px` : undefined,
-              flex: chartHeight ? '0 0 auto' : 1,
-            }}
-          >
-            <div className="chart-area-container">
-              <ChartArea
-                datasets={datasets}
-                viewMode={viewMode}
-                chartWidth={chartWidth}
-                onExpandChart={setFullscreenChartId}
-              />
-            </div>
-            <div className="resize-handle-v" onMouseDown={handleVMouseDown} />
-          </div>
+            <ResizeBox.Split
+              direction="vertical"
+              size={chartHeight}
+              min={0.2}
+              max={0.85}
+              onMoving={(_, size) =>
+                setChartHeight(typeof size === 'number' ? size : parseFloat(size))
+              }
+              className="right-pane-resizebox"
+              panes={[
+                /* 上方：图表区域 */
+                <div className="chart-pane" key="chart">
+                  <ChartArea
+                    datasets={datasets}
+                    viewMode={viewMode}
+                    chartWidth={chartWidth}
+                    onExpandChart={setFullscreenChartId}
+                  />
+                </div>,
 
-          {/* 报告区域 */}
-          <ReportArea
-            datasets={reportGenerated ? datasets : []}
-            onExpandReport={() => setFullscreenReport(true)}
-          />
-        </div>
-      </div>
+                /* 下方：报告区域 */
+                <ReportArea
+                  key="report"
+                  datasets={reportGenerated ? datasets : []}
+                  onExpandReport={() => setFullscreenReport(true)}
+                />,
+              ]}
+            />
+          </div>,
+        ]}
+      />
 
       {/* ═══ 全屏图表 ═══ */}
       {fullscreenChartId && fullscreenDataset && (
         <Portal>
           <div className="fs-overlay">
             <div className="fs-overlay-toolbar">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 15, fontWeight: 600 }}>
-                  {fullscreenDataset.name} — 气温与降水量图表
-                </span>
-              </div>
-              <div
+              <Title heading={5} className="fs-title">
+                {fullscreenDataset.name} — 气温与降水量图表
+              </Title>
+              <Button
+                type="text"
+                icon={<IconClose />}
                 onClick={() => setFullscreenChartId(null)}
-                style={{
-                  fontSize: 20,
-                  cursor: 'pointer',
-                  padding: '4px 10px',
-                  color: '#C9CDD4',
-                }}
-              >
-                ✕
-              </div>
+                size="small"
+              />
             </div>
-            <div
-              className="fs-overlay-body"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <div
-                style={{
-                  width: '90%',
-                  maxWidth: 1100,
-                  height: '70vh',
-                  background: '#fff',
-                  borderRadius: 8,
-                  padding: 24,
-                }}
-              >
+            <div className="fs-overlay-body fs-overlay-body--center">
+              <Card bordered={false} className="fs-chart-card">
                 <EChartInstance datasets={[fullscreenDataset]} isOverlay={false} />
-              </div>
+              </Card>
             </div>
           </div>
         </Portal>
@@ -521,30 +479,20 @@ export default function App() {
         <Portal>
           <div className="fs-overlay">
             <div className="fs-overlay-toolbar">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 15, fontWeight: 600 }}>
-                  气候分析报告 — 全屏展示
-                </span>
-              </div>
-              <div
+              <Title heading={5} className="fs-title">
+                气候分析报告 — 全屏展示
+              </Title>
+              <Button
+                type="text"
+                icon={<IconClose />}
                 onClick={() => setFullscreenReport(false)}
-                style={{
-                  fontSize: 20,
-                  cursor: 'pointer',
-                  padding: '4px 10px',
-                  color: '#C9CDD4',
-                }}
-              >
-                ✕
-              </div>
+                size="small"
+              />
             </div>
             <div className="fs-overlay-body">
-              <div style={{ maxWidth: 960, margin: '0 auto' }}>
-                <ReportArea
-                  datasets={datasets}
-                  onExpandReport={() => {}}
-                />
-              </div>
+              <Card bordered={false} className="fs-report-card">
+                <ReportArea datasets={datasets} onExpandReport={() => {}} />
+              </Card>
             </div>
           </div>
         </Portal>

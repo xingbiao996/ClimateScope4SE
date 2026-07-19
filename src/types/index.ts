@@ -59,5 +59,6 @@ export const DATASET_COLORS = [
 
 /** 获取数据集对应颜色 */
 export function getDatasetColor(index: number): typeof DATASET_COLORS[number] {
-  return DATASET_COLORS[index % DATASET_COLORS.length]
+  const safeIndex = ((index % DATASET_COLORS.length) + DATASET_COLORS.length) % DATASET_COLORS.length
+  return DATASET_COLORS[safeIndex]
 }

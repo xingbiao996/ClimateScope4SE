@@ -1,10 +1,10 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useMemo } from 'react'
 import * as echarts from 'echarts'
-import { Card, Tag, Skeleton, Button } from '@arco-design/web-react'
+import { Card, Tag, Skeleton, Button, Empty, Statistic, Grid, Space, Typography } from '@arco-design/web-react'
 import { IconExpand } from '@arco-design/web-react/icon'
-import type { Dataset, ViewMode } from '../types'
+import type { Dataset, DatasetStats, ViewMode } from '../types'
 import { getDatasetColor } from '../types'
-import { classifyClimate } from '../utils/climate'
+import { classifyClimate, computeStats } from '../utils/climate'
 
 interface Props {
   datasets: Dataset[]
@@ -12,6 +12,9 @@ interface Props {
   chartWidth: number
   onExpandChart: (datasetId: string) => void
 }
+
+const { Row, Col } = Grid
+const { Text } = Typography
 
 const MONTH_LABELS = [
   '1月', '2月', '3月', '4月', '5月', '6月',
@@ -66,15 +69,15 @@ function buildChartOption(
 
   return {
     tooltip: {
-      trigger: 'axis',
-      axisPointer: {
-        type: 'cross',
-        crossStyle: { color: '#999' },
+        trigger: 'axis',
+        axisPointer: {
+          type: 'cross',
+          crossStyle: { color: 'var(--color-text-3)' },
+        },
+        backgroundColor: 'var(--color-bg-2)',
+        borderColor: 'var(--color-border-2)',
+        textStyle: { color: 'var(--color-text-1)', fontSize: 12 },
       },
-      backgroundColor: 'rgba(255,255,255,0.95)',
-      borderColor: '#E5E6EB',
-      textStyle: { color: '#1D2129', fontSize: 12 },
-    },
     legend: isOverlay
       ? {
           data: datasets.flatMap((ds) => [
@@ -94,22 +97,22 @@ function buildChartOption(
     xAxis: {
       type: 'category',
       data: MONTH_LABELS,
-      axisLabel: { fontSize: 10, color: '#86909C' },
+      axisLabel: { fontSize: 10, color: 'var(--color-text-3)' },
       axisTick: { alignWithLabel: true },
     },
     yAxis: [
       {
         type: 'value',
         name: isOverlay ? '降水量 (mm)' : 'mm',
-        nameTextStyle: { fontSize: 10, color: '#86909C' },
-        axisLabel: { fontSize: 9, color: '#C9CDD4' },
-        splitLine: { lineStyle: { color: '#F2F3F5', type: 'dashed' } },
+        nameTextStyle: { fontSize: 10, color: 'var(--color-text-3)' },
+        axisLabel: { fontSize: 9, color: 'var(--color-text-4)' },
+        splitLine: { lineStyle: { color: 'var(--color-fill-2)', type: 'dashed' } },
       },
       {
         type: 'value',
         name: isOverlay ? '气温 (°C)' : '°C',
-        nameTextStyle: { fontSize: 10, color: '#86909C' },
-        axisLabel: { fontSize: 9, color: '#C9CDD4' },
+        nameTextStyle: { fontSize: 10, color: 'var(--color-text-3)' },
+        axisLabel: { fontSize: 9, color: 'var(--color-text-4)' },
         splitLine: { show: false },
       },
     ],
@@ -159,11 +162,43 @@ export function EChartInstance({
     }
   }, [])
 
+  return <div ref={chartRef} className="echart-instance" />
+}
+
+/** 单数据集气候统计（Card.Meta 描述区使用） */
+function DatasetStatsMeta({ stats }: { stats: DatasetStats }) {
+  const tempRange =
+    stats.hottestMonth && stats.coldestMonth
+      ? stats.hottestMonth.temp - stats.coldestMonth.temp
+      : null
+
   return (
-    <div
-      ref={chartRef}
-      style={{ width: '100%', height: '100%', minHeight: 150 }}
-    />
+    <Row gutter={[8, 8]}>
+      <Col span={8}>
+        <Statistic
+          title="年均温"
+          value={stats.annualMeanTemp!}
+          precision={1}
+          suffix="°C"
+        />
+      </Col>
+      <Col span={8}>
+        <Statistic
+          title="年降水量"
+          value={stats.annualTotalPrecip!}
+          suffix="mm"
+          groupSeparator
+        />
+      </Col>
+      <Col span={8}>
+        <Statistic
+          title="气温年较差"
+          value={tempRange!}
+          precision={1}
+          suffix="°C"
+        />
+      </Col>
+    </Row>
   )
 }
 
@@ -175,6 +210,14 @@ export default function ChartArea({
 }: Props) {
   const isOverlay = viewMode === 'overlay'
 
+  const overlayStats = useMemo(
+    () =>
+      datasets
+        .map((ds, i) => ({ ds, i, stats: computeStats(ds.months) }))
+        .filter(({ stats }) => stats.completeMonths >= 12),
+    [datasets]
+  )
+
   return (
     <>
       {isOverlay ? (
@@ -183,13 +226,11 @@ export default function ChartArea({
           <Card
             bordered
             hoverable={false}
-            style={{ height: '100%' }}
-            bodyStyle={{ height: '100%', padding: 8 }}
+            className="chart-overlay-card"
+            bodyStyle={{ flex: 1, padding: 8, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
             title={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontWeight: 600, fontSize: 13 }}>
-                  多数据集叠加对比
-                </span>
+              <Space size="mini">
+                <strong>多数据集叠加对比</strong>
                 {datasets.map((ds, i) => {
                   const cr = classifyClimate(ds.months)
                   const color = getDatasetColor(i)
@@ -197,17 +238,13 @@ export default function ChartArea({
                     <Tag
                       key={ds.id}
                       size="small"
-                      style={
-                        cr
-                          ? { background: color.bg, color: color.hex, borderColor: `${color.hex}40` }
-                          : { background: '#F2F3F5', color: '#86909C', border: '1px dashed #E5E6EB' }
-                      }
+                      color={cr ? (color.name as any) : undefined}
                     >
                       {cr ? cr.nameZh : '待判断'}
                     </Tag>
                   )
                 })}
-              </div>
+              </Space>
             }
             extra={
               <Button
@@ -218,23 +255,38 @@ export default function ChartArea({
               />
             }
           >
-            {datasets.some((d) =>
-              d.months.some((m) => m.temp !== null || m.precip !== null)
-            ) ? (
-              <EChartInstance datasets={datasets} isOverlay />
-            ) : (
-              <div
-                style={{
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--color-text-4)',
-                  fontSize: 13,
-                }}
-              >
-                请先在左侧输入气温与降水量数据
-              </div>
+            <div className="chart-card-body">
+              {datasets.some((d) =>
+                d.months.some((m) => m.temp !== null || m.precip !== null)
+              ) ? (
+                <EChartInstance datasets={datasets} isOverlay />
+              ) : (
+                <Empty
+                  description="请先在左侧输入气温与降水量数据"
+                  className="chart-empty"
+                />
+              )}
+            </div>
+            {overlayStats.length > 0 && (
+              <Card.Meta
+                description={
+                  <div className="h-scroll overlay-stats-scroll">
+                    {overlayStats.map(({ ds, i, stats }) => {
+                      const color = getDatasetColor(i)
+                      return (
+                        <div key={ds.id} className="overlay-stats-item">
+                          <div className="overlay-stats-name">
+                            <Tag size="small" color={color.name as any}>
+                              {ds.name}
+                            </Tag>
+                          </div>
+                          <DatasetStatsMeta stats={stats} />
+                        </div>
+                      )
+                    })}
+                  </div>
+                }
+              />
             )}
           </Card>
         </div>
@@ -244,95 +296,58 @@ export default function ChartArea({
           {datasets.map((ds, i) => {
             const cr = classifyClimate(ds.months)
             const color = getDatasetColor(i)
+            const stats = computeStats(ds.months)
             const filledMonths = ds.months.filter(
               (m) => m.temp !== null || m.precip !== null
             ).length
             const isIncomplete = filledMonths < 12
 
             return (
-              <div
+              <Card
                 key={ds.id}
                 className="chart-card"
+                bordered
+                hoverable={false}
                 style={{ width: chartWidth, minWidth: chartWidth }}
-              >
-                {/* 卡片头部：数据集名 + 气候 Tag */}
-                <div className="chart-card-header">
-                  <div className="header-left">
-                    <span>{ds.name}</span>
-                    <Tag
-                      size="small"
-                      style={
-                        cr
-                          ? {
-                              background: color.bg,
-                              color: color.hex,
-                              borderColor: `${color.hex}40`,
-                              fontWeight: 500,
-                            }
-                          : {
-                              background: '#F2F3F5',
-                              color: '#86909C',
-                              border: '1px dashed #E5E6EB',
-                            }
-                      }
-                    >
+                bodyStyle={{ flex: 1, padding: 8, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+                title={
+                  <Space size="mini">
+                    <strong>{ds.name}</strong>
+                    <Tag size="small" color={cr ? (color.name as any) : undefined}>
                       {cr ? cr.nameZh : '待判断'}
                     </Tag>
                     {isIncomplete && (
-                      <Tag size="small" style={{ background: '#FFF7E8', color: '#FF7D00' }}>
+                      <Tag size="small" color="orange">
                         {filledMonths}/12
                       </Tag>
                     )}
-                  </div>
+                  </Space>
+                }
+                extra={
                   <Button
                     type="text"
                     icon={<IconExpand />}
                     size="mini"
                     onClick={() => onExpandChart(ds.id)}
                   />
-                </div>
-
-                {/* 卡片内容：图表或骨架屏 */}
+                }
+              >
                 <div className="chart-card-body">
                   {isIncomplete && filledMonths === 0 ? (
-                    <div style={{ padding: 16 }}>
-                      <Skeleton
-                        text={{ rows: 2 }}
-                        image={{
-                          shape: 'square',
-                          style: { width: '100%', height: 100 },
-                        }}
-                        animation
-                      />
-                      <div
-                        style={{
-                          textAlign: 'center',
-                          fontSize: 11,
-                          color: 'var(--color-text-3)',
-                          marginTop: 8,
-                        }}
-                      >
-                        暂无数据 — 请在左侧输入
-                      </div>
+                    <div className="chart-empty">
+                      <Empty description="暂无数据 — 请在左侧输入" />
                     </div>
                   ) : isIncomplete ? (
-                    <div style={{ padding: 16 }}>
+                    <div className="chart-skeleton">
                       <Skeleton
                         text={{ rows: 1 }}
                         image={{
                           shape: 'square',
-                          style: { width: '100%', height: '70%' },
+                          className: 'chart-skeleton-image',
                         }}
                         animation
                       />
-                      <div
-                        style={{
-                          textAlign: 'center',
-                          fontSize: 11,
-                          color: 'var(--color-warning-6)',
-                          marginTop: 8,
-                        }}
-                      >
+                      <div className="chart-skeleton-tip">
                         数据不完整 — 已填 {filledMonths}/12 月
                       </div>
                     </div>
@@ -340,27 +355,14 @@ export default function ChartArea({
                     <EChartInstance datasets={[ds]} isOverlay={false} />
                   )}
                 </div>
-              </div>
+                {!isIncomplete && <Card.Meta description={<DatasetStatsMeta stats={stats} />} />}
+              </Card>
             )
           })}
 
-          {/* 添加数据集占位 */}
-          <div
-            style={{
-              minWidth: 110,
-              width: 110,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '1.5px dashed var(--color-fill-3)',
-              borderRadius: 6,
-              fontSize: 12,
-              color: 'var(--color-text-4)',
-              flexShrink: 0,
-              cursor: 'pointer',
-            }}
-          >
-            + 添加
+                    {/* 添加数据集占位 */}
+          <div className="chart-add-placeholder">
+            <Text type="secondary">+ 添加</Text>
           </div>
         </div>
       )}
