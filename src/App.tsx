@@ -442,6 +442,7 @@ export default function App() {
                 <ReportArea
                   key="report"
                   datasets={reportGenerated ? datasets : []}
+                  settings={settings}
                   onExpandReport={() => setFullscreenReport(true)}
                 />,
               ]}
@@ -491,7 +492,7 @@ export default function App() {
             </div>
             <div className="fs-overlay-body">
               <Card bordered={false} className="fs-report-card">
-                <ReportArea datasets={datasets} onExpandReport={() => {}} />
+                <ReportArea datasets={datasets} settings={settings} onExpandReport={() => {}} />
               </Card>
             </div>
           </div>

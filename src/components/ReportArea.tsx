@@ -1,197 +1,27 @@
-import { useMemo } from 'react'
+import { useMemo, useState, useCallback } from 'react'
 import {
-  Card,
-  Statistic,
-  Tag,
-  Divider,
-  Alert,
-  Descriptions,
+  Collapse,
   Button,
   Typography,
   Empty,
-  Table,
-  Grid,
-  Space,
+  Tag,
 } from '@arco-design/web-react'
-import type { TableColumnProps } from '@arco-design/web-react'
 import { IconExpand } from '@arco-design/web-react/icon'
-import type { Dataset, DatasetStats } from '../types'
+import type { Dataset, LLMSettings } from '../types'
 import { getDatasetColor } from '../types'
-import { classifyClimate, computeStats } from '../utils/climate'
+import { classifyClimate } from '../utils/climate'
+import ClimateReportPanel from './report/ClimateReportPanel'
 
 interface Props {
   datasets: Dataset[]
+  settings: LLMSettings
   onExpandReport: () => void
 }
 
 const { Title, Text } = Typography
-const { Row, Col } = Grid
+const CollapseItem = Collapse.Item
 
-const MONTH_NAMES = [
-  '1月', '2月', '3月', '4月', '5月', '6月',
-  '7月', '8月', '9月', '10月', '11月', '12月',
-]
-
-/** 单个数据集的统计卡片行 */
-function StatsRow({ ds, index }: { ds: Dataset; index: number }) {
-  const stats = useMemo(() => computeStats(ds.months), [ds.months])
-  const cr = useMemo(() => classifyClimate(ds.months), [ds.months])
-  const color = getDatasetColor(index)
-
-  if (stats.completeMonths < 12) return null
-
-  return (
-    <div className="report-stats-row">
-      <Space size="mini" className="report-stats-title">
-        <strong>{ds.name}</strong>
-        {cr && (
-          <Tag size="small" color={color.name as any}>
-            {cr.nameZh}
-          </Tag>
-        )}
-      </Space>
-
-      {/* 四格统计数值 */}
-      <Row gutter={[8, 8]} className="report-stats-grid">
-        <Col flex={1}>
-          <Card bordered className="report-stat-card">
-            <Statistic
-              value={stats.annualMeanTemp?.toFixed(1)}
-              suffix="°C"
-              extra="年均温"
-            />
-          </Card>
-        </Col>
-        <Col flex={1}>
-          <Card bordered className="report-stat-card">
-            <Statistic
-              value={stats.annualTotalPrecip?.toLocaleString()}
-              suffix="mm"
-              extra="年降水量"
-            />
-          </Card>
-        </Col>
-        <Col flex={1}>
-          <Card bordered className="report-stat-card">
-            <Statistic
-              value={stats.hottestMonth?.temp.toFixed(1)}
-              suffix="°C"
-              extra={stats.hottestMonth ? `最热月 (${MONTH_NAMES[stats.hottestMonth.month]})` : '—'}
-            />
-          </Card>
-        </Col>
-        <Col flex={1}>
-          <Card bordered className="report-stat-card">
-            <Statistic
-              value={stats.coldestMonth?.temp.toFixed(1)}
-              suffix="°C"
-              extra={stats.coldestMonth ? `最冷月 (${MONTH_NAMES[stats.coldestMonth.month]})` : '—'}
-            />
-          </Card>
-        </Col>
-      </Row>
-
-      {/* 判断依据 */}
-      {cr && (
-        <Card
-          bordered
-          size="small"
-          title="判断依据"
-          className="report-criteria-card"
-        >
-          <Typography.Text type="secondary">
-            {cr.criteria.map((c, i) => (
-              <div key={i}>• {c}</div>
-            ))}
-            <div className="report-criteria-code">
-              • Köppen 分类代码：<Tag size="small">{cr.koppenCode}</Tag>
-            </div>
-          </Typography.Text>
-        </Card>
-      )}
-
-      {/* 气候描述 + 植被 —— 横滚区域 */}
-      <div className="report-scroll-section">
-        <Text type="secondary" className="report-scroll-title">
-          <strong>气候描述与植被实景</strong>
-        </Text>
-        <div className="h-scroll">
-          <Card bordered size="small" className="h-scroll-card">
-            <Text type="secondary" className="report-card-title"><strong>气候特征</strong></Text>
-            <Text>{generateClimateDescription(cr, stats)}</Text>
-          </Card>
-          <Card bordered size="small" className="h-scroll-card">
-            <Text type="secondary" className="report-card-title"><strong>植被与自然带</strong></Text>
-            <Text>{generateVegetationDescription(cr)}</Text>
-          </Card>
-          {[1, 2].map((n) => (
-            <Card key={n} bordered size="small" className="h-scroll-card">
-              <Text type="secondary" className="report-card-title"><strong>实景参考 {n}</strong></Text>
-              <div className="report-image-placeholder">
-                植被实景图片
-              </div>
-            </Card>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** 生成气候特征描述 */
-function generateClimateDescription(
-  cr: ReturnType<typeof classifyClimate>,
-  stats: DatasetStats,
-): string {
-  if (!cr || stats.annualMeanTemp === null || stats.annualTotalPrecip === null) return '数据不足'
-
-  const parts = [
-    `该地区属于${cr.nameZh}（${cr.koppenCode}），`,
-    `年均温约 ${stats.annualMeanTemp.toFixed(1)}°C，`,
-    `年降水量约 ${stats.annualTotalPrecip.toFixed(0)}mm。`,
-  ]
-
-  if (stats.hottestMonth && stats.coldestMonth) {
-    const range = stats.hottestMonth.temp - stats.coldestMonth.temp
-    parts.push(
-      `气温年较差约 ${range.toFixed(1)}°C，` +
-      `最热月${MONTH_NAMES[stats.hottestMonth.month]}均温 ${stats.hottestMonth.temp.toFixed(1)}°C，` +
-      `最冷月${MONTH_NAMES[stats.coldestMonth.month]}均温 ${stats.coldestMonth.temp.toFixed(1)}°C。`
-    )
-  }
-
-  return parts.join('')
-}
-
-/** 生成植被描述 */
-function generateVegetationDescription(
-  cr: ReturnType<typeof classifyClimate>,
-): string {
-  if (!cr) return '数据不足，无法推断。'
-
-  const vegetationMap: Record<string, string> = {
-    'tropical-rainforest': '热带雨林植被，群落结构复杂，分层明显（乔木层-灌木层-草本层），常见板根、茎花现象，物种多样性极高。自然带：热带雨林带。',
-    'tropical-monsoon': '热带季雨林，干季部分落叶，群落结构较雨林简单。常见柚木、紫檀等珍贵树种。自然带：热带季雨林带。',
-    'tropical-savanna': '热带稀树草原（萨瓦纳），以禾本科草本为主，散生乔木（猴面包树、金合欢等）。自然带：热带草原带。',
-    'tropical-desert': '热带荒漠植被稀疏，以旱生灌木、仙人掌类植物为主，植物根系发达、叶片退化。自然带：热带荒漠带。',
-    'subtropical-monsoon': '亚热带常绿阔叶林，以壳斗科、樟科为主，四季常绿，群落结构较热带雨林简单。自然带：亚热带常绿阔叶林带。',
-    'mediterranean-csa': '亚热带常绿硬叶林，叶片革质、具蜡质层，适应夏季干热。常见油橄榄、栓皮栎等。自然带：亚热带常绿硬叶林带。',
-    'mediterranean-csb': '亚热带常绿硬叶林（暖夏型），植被特征与热夏型相近，但群落更茂密。自然带：亚热带常绿硬叶林带。',
-    'temperate-marine': '温带落叶阔叶林，全年温和湿润，以山毛榉、栎树为主，季相变化明显。自然带：温带落叶阔叶林带。',
-    'temperate-continental-monsoon': '温带落叶阔叶林与针阔混交林，季相分明，以栎、桦、杨为主。自然带：温带落叶阔叶林带。',
-    'temperate-continental': '温带草原与落叶阔叶林过渡带，降水较少处为温带草原。自然带：温带草原带/温带落叶阔叶林带。',
-    'steppe': '温带草原，以针茅、羊草等禾本科植物为主，无乔木分布。自然带：温带草原带。',
-    'temperate-desert': '温带荒漠，植被极稀疏，以耐旱灌木、半灌木为主（梭梭、沙拐枣等）。自然带：温带荒漠带。',
-    'subarctic': '亚寒带针叶林（泰加林），以云杉、冷杉、落叶松为主，群落结构单一。自然带：亚寒带针叶林带。',
-    'tundra': '苔原植被，以苔藓、地衣为主，偶见矮小灌木，无乔木生长。自然带：寒带苔原带。',
-    'ice-cap': '冰原无植被覆盖，仅少数区域有藻类和地衣。自然带：寒带冰原带。',
-    'highland': '高原山地植被呈垂直地带性分布，从山麓到山顶依次更替。基带取决于所在纬度与海拔。自然带：高山垂直带谱。',
-  }
-
-  return vegetationMap[cr.type] || `该气候类型的植被分布暂无详细资料。`
-}
-
-export default function ReportArea({ datasets, onExpandReport }: Props) {
+export default function ReportArea({ datasets, settings, onExpandReport }: Props) {
   const completeDatasets = useMemo(
     () =>
       datasets.filter(
@@ -201,6 +31,15 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
   )
 
   const hasData = completeDatasets.length > 0
+
+  // 默认展开第一个数据集
+  const [activeKeys, setActiveKeys] = useState<string[]>(
+    completeDatasets.length > 0 ? [completeDatasets[0].id] : []
+  )
+
+  const handleCollapseChange = useCallback((_key: string, keys: string[]) => {
+    setActiveKeys(keys)
+  }, [])
 
   return (
     <div className="report-area">
@@ -233,120 +72,47 @@ export default function ReportArea({ datasets, onExpandReport }: Props) {
                 </Text>
               </>
             }
-          />) : (
-          <>
-            {/* 每个数据集的统计与判断 */}
-            {completeDatasets.map((ds, i) => (
-              <div key={ds.id} className="doc-section">
-                <StatsRow ds={ds} index={datasets.indexOf(ds)} />
-                {i < completeDatasets.length - 1 && <Divider />}
-              </div>
-            ))}
+          />
+        ) : (
+          <Collapse
+            activeKey={activeKeys}
+            onChange={handleCollapseChange}
+            expandIconPosition="right"
+          >
+            {completeDatasets.map((ds) => {
+              const cr = classifyClimate(ds.months)
+              const color = getDatasetColor(datasets.indexOf(ds))
 
-            {/* 多数据集对比表格 */}
-            {completeDatasets.length > 1 && (
-              <div className="doc-section">
-                {(() => {
-                  // 构建 Arco Table 的列定义
-                  const columns: TableColumnProps<Record<string, string | number>>[] = [
-                    {
-                      title: '指标',
-                      dataIndex: 'metric',
-                      width: 100,
-                      fixed: 'left',
-                    },
-                    ...completeDatasets.map((ds) => ({
-                      title: ds.name,
-                      dataIndex: ds.id,
-                      align: 'center' as const,
-                      render: (val: unknown) => {
-                        if (!val) return '—'
-                        // 气候类型列：显示 Tag
-                        const cr = classifyClimate(ds.months)
-                        const color = getDatasetColor(datasets.indexOf(ds))
-                        if (typeof val === 'string' && cr && val === cr.nameZh) {
-                          return (
-                            <Tag size="small" color={color.name as any}>
-                              {val}
-                            </Tag>
-                          )
-                        }
-                        return String(val)
-                      },
-                    })),
-                  ]
-
-                  // 构建表格数据（每行一个指标）
-                  const metrics = ['年均温', '年降水量', '最热月', '最冷月', '气候类型'] as const
-                  const data = metrics.map((metric) => {
-                    const row: Record<string, string | number> = { metric, key: metric }
-                    completeDatasets.forEach((ds) => {
-                      const stats = computeStats(ds.months)
-                      const cr = classifyClimate(ds.months)
-                      let value: string
-                      switch (metric) {
-                        case '年均温':
-                          value = stats.annualMeanTemp != null ? `${stats.annualMeanTemp.toFixed(1)}°C` : '—'
-                          break
-                        case '年降水量':
-                          value = stats.annualTotalPrecip != null ? `${stats.annualTotalPrecip.toLocaleString()}mm` : '—'
-                          break
-                        case '最热月':
-                          value = stats.hottestMonth
-                            ? `${MONTH_NAMES[stats.hottestMonth.month]} ${stats.hottestMonth.temp.toFixed(1)}°C`
-                            : '—'
-                          break
-                        case '最冷月':
-                          value = stats.coldestMonth
-                            ? `${MONTH_NAMES[stats.coldestMonth.month]} ${stats.coldestMonth.temp.toFixed(1)}°C`
-                            : '—'
-                          break
-                        case '气候类型':
-                          value = cr ? cr.nameZh : '待判断'
-                          break
-                        default:
-                          value = '—'
-                      }
-                      row[ds.id] = value
-                    })
-                    return row
-                  })
-
-                  return (
-                    <Card bordered size="small" title="多数据集对比">
-                      <Table
-                        border={{ wrapper: true, cell: true }}
-                        columns={columns}
-                        data={data}
-                        pagination={false}
-                        size="small"
-                      />
-                    </Card>
-                  )
-                })()}
-              </div>
-            )}
-
-            {/* 离线提示 */}
-            <div className="doc-section">
-              <Alert
-                type="info"
-                content="离线模式 — 报告基于本地气候分类算法生成。连接 LLM 可获取更详细的分析报告。"
-                className="report-offline-alert"
-              />
-              <Descriptions
-                border
-                size="small"
-                column={2}
-                data={[
-                  { label: '分类标准', value: 'Köppen-Geiger 气候分类法' },
-                  { label: '支持类型', value: '15 种主要气候类型' },
-                  { label: '数据精度', value: '气温 0.1°C / 降水 1mm' },
-                  { label: '生成方式', value: '本地模板推理' },
-                ]}
-              />
-            </div>
-          </>
+              return (
+                <CollapseItem
+                  key={ds.id}
+                  name={ds.id}
+                  header={
+                    <span>
+                      <strong>{ds.name}</strong>
+                      {cr && (
+                        <Tag
+                          size="small"
+                          color={color.name as any}
+                          style={{ marginLeft: 8 }}
+                        >
+                          {cr.nameZh}
+                        </Tag>
+                      )}
+                    </span>
+                  }
+                >
+                  <ClimateReportPanel
+                    ds={ds}
+                    index={datasets.indexOf(ds)}
+                    settings={settings}
+                    active={activeKeys.includes(ds.id)}
+                    generated={true}
+                  />
+                </CollapseItem>
+              )
+            })}
+          </Collapse>
         )}
       </div>
     </div>

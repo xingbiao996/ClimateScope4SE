@@ -238,31 +238,12 @@ body,
   margin-bottom: 0;
 }
 
-/* ═══ 报告统计行 ═══ */
-.report-stats-row {
-  margin-bottom: 16px;
+/* ═══ 气候报告面板 ═══ */
+.climate-report-panel {
+  padding: 12px 0;
 }
 
-.report-stats-title {
-  margin-bottom: 12px;
-}
-
-.report-stats-grid {
-  margin-bottom: 12px;
-}
-
-.report-stat-card {
-  text-align: center;
-}
-
-.report-criteria-card {
-  margin-bottom: 12px;
-}
-
-.report-criteria-code {
-  margin-top: 4px;
-}
-
+/* ═══ 实景参考横滚 ═══ */
 .report-scroll-section {
   margin-bottom: 12px;
 }
@@ -296,10 +277,6 @@ body,
 .report-empty-title {
   display: block;
   margin-bottom: 4px;
-}
-
-.report-offline-alert {
-  margin-bottom: 12px;
 }
 
 /* ═══ 横向滚动容器 ═══ */
